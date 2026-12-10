@@ -273,6 +273,7 @@ const captureTabListTimeoutMs = 6000;
 const captureTabRequestTimeoutMs = 20000;
 const captureTabLongPressMs = 450;
 const captureTabLongPressMoveTolerancePx = 12;
+const captureTabLongPressClickWindowMs = 1200;
 const translationCache = new Map();
 let translateQueue = Promise.resolve();
 let lastTranslateRequestAt = 0;
@@ -900,6 +901,7 @@ let pendingScreenshotRequest = null;
 let pendingCaptureTabListRequest = null;
 let pendingCaptureTabRequest = null;
 let captureTabPicker = null;
+let captureTabLongPressSuppressClickUntil = 0;
 
 const i18n = {
   nl: {
@@ -1682,11 +1684,8 @@ function appendScreenshotToField(targetField, dataUrl) {
 
 function requestCrsScreenshot(event) {
   const targetField = event.currentTarget.dataset.screenshotTarget;
-  // A long press opens the tab picker instead of capturing this page.
-  if (event.currentTarget.dataset.longPressTriggered === 'true') {
-    delete event.currentTarget.dataset.longPressTriggered;
-    return;
-  }
+  // The click that follows a long press belongs to the tab picker.
+  if (Date.now() < captureTabLongPressSuppressClickUntil) return;
   if (!screenshotTargetFields.includes(targetField) || pendingScreenshotRequest) return;
 
   const status = getLangPack().screenshotStatus;
@@ -2031,7 +2030,7 @@ function attachCaptureTabPickerGestures() {
       pressStartY = event.clientY;
       longPressTimerId = setTimeout(() => {
         longPressTimerId = null;
-        button.dataset.longPressTriggered = 'true';
+        captureTabLongPressSuppressClickUntil = Date.now() + captureTabLongPressClickWindowMs;
         void openCaptureTabPicker(button);
       }, captureTabLongPressMs);
     });

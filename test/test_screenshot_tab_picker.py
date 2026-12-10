@@ -250,29 +250,48 @@ def test_long_press_opens_tab_picker_and_swallows_the_following_click(
           const originalPostMessage = window.postMessage.bind(window);
           window.postMessage = (data) => {{ window.__posted.push(data); }};
 
+          // A short click must still reach the normal capture path; in this
+          // top-level page that path stops at the "only from CRS" toast.
+          const toasts = [];
+          const originalToast = window.showStatusToast;
+          window.showStatusToast = (message) => {{ toasts.push(message); }};
+
+          button.click();
+          const toastsAfterShortClick = toasts.length;
+
           button.dispatchEvent(new PointerEvent('pointerdown', {{ bubbles: true, button: 0, clientX: 5, clientY: 5 }}));
           await new Promise((resolve) => setTimeout(resolve, 700));
           const pickerOpen = document.querySelector('.capture-tab-picker') !== null;
-          const flagSet = button.dataset.longPressTriggered === 'true';
+          const suppressWindowActive = Date.now() < captureTabLongPressSuppressClickUntil;
+
+          // The click that follows a long press is swallowed by the guard.
+          button.click();
+          const toastsAfterSuppressedClick = toasts.length;
+
+          // Once the window lapses, a normal click works again.
+          captureTabLongPressSuppressClickUntil = 0;
+          button.click();
+          const toastsAfterLaterClick = toasts.length;
 
           window.postMessage = originalPostMessage;
-          button.click();
-          const flagCleared = button.dataset.longPressTriggered === undefined;
-
+          window.showStatusToast = originalToast;
+          closeCaptureTabPicker();
           const postedTypes = window.__posted.map((message) => message.type);
-          const result = {{
+          return {{
+            toastsAfterShortClick,
             pickerOpen,
-            flagSet,
-            flagCleared,
+            suppressWindowActive,
+            toastsAfterSuppressedClick,
+            toastsAfterLaterClick,
             postedCaptureRequests: postedTypes.filter((type) => type === 'template-helper:screenshot-request').length
           }};
-          closeCaptureTabPicker();
-          return result;
         }})()
         """
     )
 
+    assert payload['toastsAfterShortClick'] == 1
     assert payload['pickerOpen'] is True
-    assert payload['flagSet'] is True
-    assert payload['flagCleared'] is True
+    assert payload['suppressWindowActive'] is True
+    assert payload['toastsAfterSuppressedClick'] == 1
+    assert payload['toastsAfterLaterClick'] == 2
     assert payload['postedCaptureRequests'] == 0
