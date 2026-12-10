@@ -95,7 +95,9 @@ Gebruik deze tool volledig op eigen risico. Voor zover wettelijk toegestaan aanv
 - Leest automatisch `Klantnummer` en notitie uit CRS en prefilt relevante templatevelden.
 - TCC-verzoek hergebruikt dezelfde CRS-prefill voor klantnummer en notitie.
 - Tijdens een actief TCC-verzoek wordt de CRS-notitie live gesynchroniseerd; na een lokale template-aanpassing kies je expliciet of de nieuwe CRS-notitie de template-notitie mag overschrijven.
-- Met de compacte `📸`-knop bij elk rich-text veld maak je in de CRS-sidebar zonder toetsenbord een screenshot van het zichtbare CRS-venster; de sidebar wordt tijdelijk verborgen, de afbeelding wordt direct aan het gekozen veld toegevoegd en is via het kleine `×`-kruis rechtsboven met de muis te verwijderen. Lang indrukken of rechtsklikken op diezelfde knop laat je in plaats daarvan een van je andere open tabbladen kiezen.
+- Met de compacte `📸`-knop bij elk rich-text veld maak je in de CRS-sidebar zonder toetsenbord een screenshot van het zichtbare CRS-venster; de sidebar wordt tijdelijk verborgen, de afbeelding wordt direct aan het gekozen veld toegevoegd en is via het kleine `×`-kruis rechtsboven met de muis te verwijderen.
+- Screenshot van een andere pagina: houd `📸` ingedrukt (of rechtsklik erop) en kies een van je andere open tabbladen. De zichtbare pagina daarvan komt in hetzelfde veld, de sidebar wordt niet herladen zodat je ingevulde tekst blijft staan, de sidebar van het gekozen tabblad wordt tijdens de opname verborgen en daarna keer je terug op het tabblad met de sidebar, inclusief vensterfocus. Alleen `http(s)`- en `file`-tabbladen worden aangeboden; `chrome://`-pagina's, de PDF-viewer en de Web Store niet.
+- Een screenshot in de Notitie van Ticketcontrole Verzoek blijft staan wanneer CRS een notitie aanlevert: de notitie geldt dan als handmatig gewijzigd en een afwijkende CRS-notitie opent het bestaande conflictvenster in plaats van de notitie stil te overschrijven.
 - In extension mode is de template direct als ingeklapt in-app zijpaneel beschikbaar, zonder aparte startknop in CRS.
 - Docking-ondersteuning voor zijpaneel (links, rechts, boven, onder) met bewaarde positie.
 - Drag-to-dock: sleep de blauwe sidebar-header om live te docken naar links, rechts, boven of onder.
@@ -113,10 +115,11 @@ Gebruik deze tool volledig op eigen risico. Voor zover wettelijk toegestaan aanv
 - Live preview update realtime tijdens typen/wijzigen.
 - Clipboard output met nette label-opmaak voor Teams (HTML + plain text fallback).
 - Clipboard fallback via legacy copy-flow als de moderne Clipboard API faalt.
+- `Wissen` leegt alle velden van beide domeinen en verwijdert in één keer de bewaarde draft van de huidige klant, ook op een tijdelijke CRS-pagina zonder klantnummer.
 - Teams-tip in de UI om `Ctrl+V` te gebruiken zodat opmaak en afbeeldingen behouden blijven.
 - Validatie van verplichte velden met duidelijke foutmeldingen.
 - Validatie is mode-afhankelijk: V&A houdt de bestaande verplichte velden, TCC-verzoek vereist klantnummer, notitie en screenshots, en TCC-antwoord heeft optionele tekstvelden.
-- Geplakte rich text behoudt eigen opmaak, tabellen en afbeeldingen; alleen kleuren (tekst, achtergrond, rand) worden verwijderd, net als onveilige HTML en scripts. Veilige links blijven volledige URL-tekst.
+- Geplakte rich text behoudt eigen opmaak, tabellen en afbeeldingen (PNG, JPEG, WebP, GIF, BMP en AVIF, als data-URL en als `https`- of `http`-bron); alleen kleuren (tekst, achtergrond, rand) worden verwijderd, net als onveilige HTML en scripts. Veilige links blijven volledige URL-tekst.
 - Vooraf gedefinieerde wachtrijen voor snelle selectie.
 - Shortcut `Ctrl+Enter` (of `Cmd+Enter`) om direct te kopieren.
 - Template mode persistence: onthoudt laatst gebruikte template.
@@ -272,7 +275,9 @@ Use this tool entirely at your own risk. To the fullest extent permitted by law,
 - Automatically reads `Customer number` and note context from CRS and pre-fills relevant template fields.
 - TCC request reuses the same CRS prefill for customer number and note.
 - During an active TCC request, the CRS note stays synchronized live; after a local template edit, users explicitly choose whether a newer CRS note may overwrite the template note.
-- The compact `📸` button at every rich-text field captures the visible CRS window from the CRS sidebar without keyboard input; the sidebar is briefly hidden, the image is added directly to the selected field, and the small top-right `×` control removes it with the mouse. Long-pressing or right-clicking that same button instead lets you pick one of your other open tabs.
+- The compact `📸` button at every rich-text field captures the visible CRS window from the CRS sidebar without keyboard input; the sidebar is briefly hidden, the image is added directly to the selected field, and the small top-right `×` control removes it with the mouse.
+- Screenshot from another page: long-press `📸` (or right-click it) and pick one of your other open tabs. That tab's visible page lands in the same field, the sidebar is not reloaded so your typed input stays, the picked tab's sidebar is hidden during the capture, and you are returned to the tab hosting the sidebar, window focus included. Only `http(s)` and `file` tabs are offered; `chrome://` pages, the PDF viewer and the Web Store are not.
+- A screenshot in the Ticket Check Request note field survives a CRS note update: the note then counts as manually changed, and a differing CRS note opens the existing conflict dialog instead of silently overwriting it.
 - In extension mode, the template is immediately available as a collapsed in-app sidebar without a separate CRS launch button.
 - Sidebar docking support (left, right, top, bottom) with persisted dock position.
 - Drag-to-dock: drag the blue sidebar header to dock live to left, right, top, or bottom.
@@ -290,10 +295,11 @@ Use this tool entirely at your own risk. To the fullest extent permitted by law,
 - Live preview updates in real time while typing/changing fields.
 - Clipboard output with clean Teams formatting (HTML + plain text fallback).
 - Clipboard fallback uses a legacy copy flow if the modern Clipboard API fails.
+- `Clear` empties every field of both domains and deletes the stored draft for the current customer in one go, also on a temporary CRS page without a customer number.
 - Teams tip in UI to use `Ctrl+V` so formatting and screenshots are preserved.
 - Required field validation with clear error feedback.
 - Validation is mode-aware: V&A keeps its existing required fields, TCC request requires customer number, note, and screenshots, while TCC answer text fields are optional.
-- Safe rich-text paste keeps its own formatting, tables, and images; only colors (text, background, border) are removed, along with unsafe HTML and scripts. Safe links still become full URL text.
+- Safe rich-text paste keeps its own formatting, tables, and images (PNG, JPEG, WebP, GIF, BMP and AVIF, both as data URLs and as `https` or `http` sources); only colors (text, background, border) are removed, along with unsafe HTML and scripts. Safe links still become full URL text.
 - Predefined queue options for fast routing.
 - `Ctrl+Enter` (or `Cmd+Enter`) shortcut to copy instantly.
 - Template mode persistence: remembers the last used template.
