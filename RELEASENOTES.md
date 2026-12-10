@@ -10,6 +10,7 @@ Deze release notes bevatten eerst de Nederlandse versie en daarna de Engelse ver
 - **Alleen kleur wordt gefilterd:** Vet, cursief, onderstreept, doorgehaald, koppen, lijsten, lettertype en -grootte, tabelranden, celpadding, kolombreedtes en uitlijning worden niet meer weggefilterd.
 - **Wat weg blijft:** tekst-, achtergrond- en randkleuren (ook in CSS-shorthands), scripts, iframes, formulieren en `on*`-attributen.
 - **Links ongewijzigd:** een geplakte veilige `http`- of `https`-link blijft volledige URL-tekst, zoals sinds v5.0.10.
+- **Notitie met screenshot:** een screenshot in de Notitie van Ticketcontrole Verzoek blijft staan wanneer CRS een notitie aanlevert. Een afwijkende CRS-notitie opent het bestaande conflictvenster in plaats van de afbeelding stil te wissen.
 
 ### Installatie Instructies
 1. Download het `.zip` bestand en pak het uit
@@ -40,6 +41,7 @@ Heb je een probleem ontdekt? Het makkelijkste is om hier op GitHub even een issu
 - **Color is the only thing filtered:** Bold, italic, underline, strikethrough, headings, lists, font family and size, table borders, cell padding, column widths, and alignment are no longer stripped.
 - **Still removed:** text, background, and border colors (including in CSS shorthands), scripts, iframes, forms, and `on*` attributes.
 - **Links unchanged:** a pasted safe `http` or `https` link still becomes full URL text, as since v5.0.10.
+- **Note with a screenshot:** a screenshot in the Ticket Check Request note field survives a CRS note update. A differing CRS note opens the existing conflict dialog instead of silently wiping the image.
 
 ### Installation Instructions
 1. Download the `.zip` file and extract it

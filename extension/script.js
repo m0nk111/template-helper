@@ -791,7 +791,8 @@ function reconcileRestoredTccNote(record, currentCrsNote) {
   };
   const tccNotitie = document.getElementById('tccNotitie');
 
-  if (currentCrsNote !== null && !noteState.hasManualTccNoteChange && tccNotitie) {
+  const hasLocalScreenshot = Boolean(tccNotitie?.querySelector('img'));
+  if (currentCrsNote !== null && !noteState.hasManualTccNoteChange && tccNotitie && !hasLocalScreenshot) {
     tccNotitie.textContent = currentCrsNote;
   }
 
@@ -1575,6 +1576,7 @@ function handleScreenshotRemove(event) {
 
   const screenshotItem = event.currentTarget.closest('.screenshot-item');
   if (!screenshotItem) return;
+  const fieldId = screenshotItem.parentElement?.id || '';
 
   const precedingNode = screenshotItem.previousSibling;
   const followingNode = screenshotItem.nextSibling;
@@ -1587,6 +1589,7 @@ function handleScreenshotRemove(event) {
     followingNode.remove();
   }
   screenshotItem.remove();
+  if (fieldId === 'tccNotitie') hasManualTccNoteChange = true;
   updatePreview();
   scheduleDraftSave();
 }
@@ -1612,6 +1615,12 @@ function appendScreenshotToField(targetField, dataUrl) {
   field.appendChild(createScreenshotItem(dataUrl));
   field.classList.remove('error');
   field.setAttribute('aria-invalid', 'false');
+  // A screenshot is local content the CRS note cannot express, so it marks the
+  // note as manually changed and protects it from a silent CRS overwrite.
+  if (targetField === 'tccNotitie') {
+    hasManualTccNoteChange = true;
+    lastIgnoredCrsTccNote = null;
+  }
   updatePreview();
   scheduleDraftSave();
   return true;

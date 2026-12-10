@@ -15,6 +15,7 @@ Gebruik deze tool volledig op eigen risico. Voor zover wettelijk toegestaan aanv
 - Plakken filtert alleen nog kleur. Vet, cursief, onderstreept, doorgehaald, lettertype en -grootte, koppen, lijsten, tabelranden, celpadding en uitlijning blijven nu staan.
 - Screenshots uit een geplakt bericht blijven behouden: PNG-, JPEG-, WebP-, GIF-, BMP- en AVIF-afbeeldingen als data-URL én `https`-, `http`- en `blob`-bronnen. Eerder overleefde alleen een PNG-data-URL en verdwenen de andere beelden.
 - Weg blijven scripts, iframes, formulieren, `on*`-attributen en alle tekst-, achtergrond- en randkleuren, ook in CSS-shorthands. Een geplakte veilige link blijft zoals in v5.0.10 volledige URL-tekst.
+- Een screenshot in de Notitie van Ticketcontrole Verzoek blijft staan als CRS een notitie aanlevert; de notitie geldt dan als handmatig gewijzigd en een afwijkende CRS-notitie opent het bestaande conflictvenster.
 
 ### Nieuw in v5.0.11
 - Onderaan de template verschijnt een subtiele, aanklikbare bel wanneer GitHub een nieuwere stabiele release heeft dan de gebruikte versie. De bel opent de nieuwste GitHub-release in een nieuw tabblad.
@@ -182,6 +183,7 @@ Use this tool entirely at your own risk. To the fullest extent permitted by law,
 - Pasting now filters color only. Bold, italic, underline, strikethrough, font family and size, headings, lists, table borders, cell padding, and alignment are all preserved.
 - Screenshots from a pasted message stay: PNG, JPEG, WebP, GIF, BMP, and AVIF images as data URLs, plus `https`, `http`, and `blob` sources. Previously only a PNG data URL survived and every other image disappeared.
 - Still removed: scripts, iframes, forms, `on*` attributes, and every text, background, and border color, including colors in CSS shorthands. A pasted safe link still becomes full URL text, as in v5.0.10.
+- A screenshot in the Ticket Check Request note field now survives a CRS note update: the note counts as manually changed and a differing CRS note opens the existing conflict dialog.
 
 ### New in v5.0.11
 - A subtle, clickable bell appears at the bottom of the template when GitHub has a newer stable release than the version in use. The bell opens the latest GitHub release in a new tab.
