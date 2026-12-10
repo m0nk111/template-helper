@@ -129,7 +129,8 @@ def test_all_rich_text_fields_preserve_table_layout_and_strip_pasted_colors(
               hasSanitizedCellBorder: sanitizedCell?.style.borderStyle === 'solid' && sanitizedCell?.style.borderWidth === '1px',
               hasSanitizedCellPadding: sanitizedCell?.style.padding === '4px',
               hasSanitizedColor: /color/.test(sanitizedCell?.getAttribute('style') || '') || /color/.test(sanitizedCol?.getAttribute('style') || ''),
-              hasSanitizedTextDecoration: sanitizedCell?.style.textDecoration !== '',
+              hasSanitizedDecorationLine: sanitizedCell?.style.textDecorationLine === 'underline',
+              hasSanitizedDecorationColor: sanitizedCell?.style.textDecorationColor !== '',
               hasSanitizedTextStyle: sanitized.includes('<span style='),
               scripts: field.querySelectorAll('script').length,
               activeLinks: field.querySelectorAll('a[href]').length,
@@ -159,18 +160,19 @@ def test_all_rich_text_fields_preserve_table_layout_and_strip_pasted_colors(
             'hasCellBackground': False,
             'hasCellBorder': True,
             'hasPastedColor': False,
-            'hasPastedInlineFormatting': False,
+            'hasPastedInlineFormatting': True,
             'hasSafeLinkUrl': True,
             'hasLinkLabel': False,
             'hasUnsafeLinkUrl': False,
             'hasSanitizedCellBorder': True,
             'hasSanitizedCellPadding': True,
             'hasSanitizedColor': False,
-            'hasSanitizedTextDecoration': False,
+            'hasSanitizedDecorationLine': True,
+            'hasSanitizedDecorationColor': False,
             'hasSanitizedTextStyle': False,
             'scripts': 0,
             'activeLinks': 0,
-            'externalImages': 0,
+            'externalImages': 1,
             'eventAttributes': False,
         }, field_id
 
@@ -402,4 +404,147 @@ def test_pasted_screenshot_controls_are_bound_for_removal(
         'beforeRemoval': 1,
         'afterRemoval': 0,
         'eventAttributesBeforeRemoval': False,
+    }
+
+
+def test_pasted_content_keeps_formatting_and_images_and_only_drops_color(
+    template_page: DevToolsPage,
+) -> None:
+    jpeg_data_url = (
+        'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkS'
+        'Ew8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAA'
+        'AAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q=='
+    )
+
+    result = template_page.evaluate(
+        f"""
+        (() => {{
+          setDomainMode('va', false);
+          setTemplateMode('antwoord', false);
+          const field = document.getElementById('antwoord');
+          field.innerHTML = '';
+          field.focus();
+          const selection = window.getSelection();
+          const range = document.createRange();
+          range.selectNodeContents(field);
+          range.collapse(false);
+          selection.removeAllRanges();
+          selection.addRange(range);
+
+          const clipboardData = new DataTransfer();
+          clipboardData.setData('text/html',
+            '<div style="color: #ff0000; background-color: #ffff00; font-family: Segoe UI; font-size: 13px">' +
+            '<b>Vet</b> <i>Cursief</i> <u>Onderstreept</u>' +
+            '<img src="{SCREENSHOT_DATA_URL}" alt="png" onerror="window.__pasteXss = true">' +
+            '<img src="{jpeg_data_url}" alt="jpg">' +
+            '<img src="https://example.test/shot.png" width="400" height="220">' +
+            '<img src="blob:https://crs.gw.dfnld.nl/abc123" alt="blob">' +
+            '<img src="data:text/html,<script>alert(1)</script>">' +
+            '<a href="https://example.test/review">External review</a>' +
+            '<a href="javascript:alert(1)">Unsafe</a>' +
+            '<table style="border-collapse: collapse; background-color: #f4f6f8">' +
+            '<tr><td style="padding: 4px; border: 1px solid #606060; color: #005a9e">Cel</td></tr></table>' +
+            '</div>'
+          );
+          clipboardData.setData('text/plain', 'Vet Cursief Onderstreept');
+          field.dispatchEvent(new ClipboardEvent('paste', {{
+            bubbles: true,
+            cancelable: true,
+            clipboardData,
+          }}));
+
+          updatePreview();
+          const exported = buildMessageHTML();
+          const cell = field.querySelector('td');
+          const imageSources = [...field.querySelectorAll('img')].map((node) => node.getAttribute('src') || '');
+          const probe = document.createElement('div');
+          probe.innerHTML = sanitizeDraftHTML(
+            '<table><tr><td style="padding: 4px; border: 1px solid #606060; color: #005a9e; ' +
+            'background-color: #ffbf47; text-decoration: underline #005a9e">Cel</td></tr></table>'
+          );
+          const probeCell = probe.querySelector('td');
+          const listProbe = document.createElement('div');
+          listProbe.innerHTML = sanitizeDraftHTML(
+            '<ol start="3"><li>Een</li><li>Twee</li></ol><ol reversed><li>Drie</li></ol>'
+          );
+          const plainList = listProbe.querySelector('ol:not([reversed])');
+          const reversedList = listProbe.querySelector('ol[reversed]');
+
+          return {{
+            images: imageSources.length,
+            hasPngImage: imageSources.some((source) => source.startsWith('data:image/png;base64,')),
+            hasJpegImage: imageSources.some((source) => source.startsWith('data:image/jpeg;base64,')),
+            hasRemoteImage: imageSources.includes('https://example.test/shot.png'),
+            hasBlobImage: imageSources.some((source) => source.startsWith('blob:')),
+            hasMarkupImage: imageSources.some((source) => source.startsWith('data:text/html')),
+            imageWidth: field.querySelector('img[src="https://example.test/shot.png"]')?.getAttribute('width') || '',
+            boldTags: field.querySelectorAll('b').length,
+            italicTags: field.querySelectorAll('i').length,
+            underlineTags: field.querySelectorAll('u').length,
+            hasColor: /color/i.test(field.innerHTML),
+            hasOnerror: [...field.querySelectorAll('*')].some((node) => node.hasAttribute('onerror')),
+            hasEventAttributes: [...field.querySelectorAll('*')].some((node) =>
+              [...node.attributes].some((attribute) => attribute.name.startsWith('on'))
+            ),
+            activeLinks: field.querySelectorAll('a[href]').length,
+            hasSafeLinkUrl: field.innerText.includes('https://example.test/review'),
+            hasUnsafeLinkScheme: field.innerText.includes('javascript:alert(1)'),
+            cellBorderStyle: cell?.style.borderStyle || '',
+            cellBorderWidth: cell?.style.borderWidth || '',
+            cellColor: cell?.style.color || '',
+            tableBackground: field.querySelector('table')?.style.backgroundColor || '',
+            sanitizedPadding: probeCell?.style.padding || '',
+            sanitizedBorderStyle: probeCell?.style.borderStyle || '',
+            sanitizedBorderWidth: probeCell?.style.borderWidth || '',
+            sanitizedDecorationLine: probeCell?.style.textDecorationLine || '',
+            sanitizedColor: probeCell?.style.color || '',
+            sanitizedBackground: probeCell?.style.backgroundColor || '',
+            sanitizedHasColor: /color/i.test(probeCell?.getAttribute('style') || ''),
+            plainListStart: plainList?.getAttribute('start') || '',
+            plainListReversed: plainList?.hasAttribute('reversed') || false,
+            reversedListCount: listProbe.querySelectorAll('ol[reversed]').length,
+            previewImages: document.getElementById('preview').querySelectorAll('img').length,
+            exportedImages: (exported.match(/<img/g) || []).length,
+            exportedBold: (exported.match(/<b>/g) || []).length,
+            exportedHasColor: /color/i.test(exported),
+          }};
+        }})()
+        """
+    )
+
+    assert result == {
+        'images': 3,
+        'hasPngImage': True,
+        'hasJpegImage': True,
+        'hasRemoteImage': True,
+        'hasBlobImage': False,
+        'hasMarkupImage': False,
+        'imageWidth': '400',
+        'boldTags': 1,
+        'italicTags': 1,
+        'underlineTags': 1,
+        'hasColor': False,
+        'hasOnerror': False,
+        'hasEventAttributes': False,
+        'activeLinks': 0,
+        'hasSafeLinkUrl': True,
+        'hasUnsafeLinkScheme': False,
+        'cellBorderStyle': 'solid',
+        'cellBorderWidth': '1px',
+        'cellColor': '',
+        'tableBackground': '',
+        'sanitizedPadding': '4px',
+        'sanitizedBorderStyle': 'solid',
+        'sanitizedBorderWidth': '1px',
+        'sanitizedDecorationLine': 'underline',
+        'sanitizedColor': '',
+        'sanitizedBackground': '',
+        'sanitizedHasColor': False,
+        'plainListStart': '3',
+        'plainListReversed': False,
+        'reversedListCount': 1,
+        'previewImages': 3,
+        'exportedImages': 3,
+        'exportedBold': 2,
+        'exportedHasColor': False,
     }

@@ -509,6 +509,60 @@ def test_tcc_note_displays_crs_line_breaks(
     }
 
 
+def test_tcc_note_screenshot_survives_crs_note_updates(
+    draft_page: DevToolsPage,
+) -> None:
+    result = draft_page.evaluate(
+        f"""
+        (async () => {{
+          await window.templateHelperDraftReady;
+          setDomainMode('tcc', false);
+          setTemplateMode('vraag', false);
+
+          const note = document.getElementById('tccNotitie');
+          note.innerHTML = 'Klantnotitie';
+          appendScreenshotToField('tccNotitie', {json.dumps(SCREENSHOT_DATA_URL)});
+          const manualAfterScreenshot = hasManualTccNoteChange;
+
+          handleCrsNoteUpdate('Gewijzigde CRS-notitie');
+          const afterCrsUpdate = {{
+            images: note.querySelectorAll('img').length,
+            dialogVisible: !document.getElementById('crsNoteConflictDialog').hidden,
+          }};
+          closeCrsNoteConflictDialog(false);
+
+          reconcileRestoredTccNote(
+            {{ tccNoteState: {{ lastCrsSuppliedTccNote: 'Klantnotitie', hasManualTccNoteChange: false }} }},
+            'Klantnotitie'
+          );
+
+          return {{
+            manualAfterScreenshot,
+            afterCrsUpdate,
+            afterReconcile: {{
+              images: note.querySelectorAll('img').length,
+              keepsLocalNote: note.innerText.startsWith('Klantnotitie'),
+              leakedCrsNote: note.innerText.includes('Gewijzigde CRS-notitie'),
+            }},
+          }};
+        }})()
+        """
+    )
+
+    assert result == {
+        'manualAfterScreenshot': True,
+        'afterCrsUpdate': {
+            'images': 1,
+            'dialogVisible': True,
+        },
+        'afterReconcile': {
+            'images': 1,
+            'keepsLocalNote': True,
+            'leakedCrsNote': False,
+        },
+    }
+
+
 def test_tcc_note_sync_preserves_crs_line_breaks(
     draft_page: DevToolsPage,
 ) -> None:

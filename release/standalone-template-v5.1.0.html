@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="template-version" content="5.0.11">
+  <meta name="template-version" content="5.1.0">
   <title>Vraag Template</title>
   <style>
     :root {
@@ -1371,56 +1371,157 @@ function restoreDraftRecord(record) {
   updatePreview();
 }
 
-function sanitizeSafeTableStyle(value) {
-  const source = document.createElement('table');
-  source.setAttribute('style', value || '');
-  const allowedProperties = [
-    'border-collapse',
-    'border-spacing',
-    'border-bottom-style',
-    'border-bottom-width',
-    'border-left-style',
-    'border-left-width',
-    'border-right-style',
-    'border-right-width',
-    'border-top-style',
-    'border-top-width',
-    'height',
-    'max-height',
-    'max-width',
-    'min-height',
-    'min-width',
-    'padding',
-    'padding-bottom',
-    'padding-left',
-    'padding-right',
-    'padding-top',
-    'table-layout',
-    'text-align',
-    'vertical-align',
-    'width'
-  ];
-  const sanitized = document.createElement('table');
-
-  for (const property of allowedProperties) {
-    const propertyValue = source.style.getPropertyValue(property).trim();
-    if (!propertyValue || /(?:url\s*\(|expression\s*\(|@import|javascript:|var\s*\()/i.test(propertyValue)) continue;
-    sanitized.style.setProperty(property, propertyValue);
+// Only color is filtered out of pasted content. Everything that can be rendered
+// safely (emphasis, fonts, borders, alignment, images) is preserved so pasted
+// screenshots and formatting survive the trip through the preview and the draft.
+const colorFreeStyleProperties = [
+  'border-bottom-style',
+  'border-bottom-width',
+  'border-collapse',
+  'border-left-style',
+  'border-left-width',
+  'border-radius',
+  'border-right-style',
+  'border-right-width',
+  'border-spacing',
+  'border-top-style',
+  'border-top-width',
+  'direction',
+  'font-family',
+  'font-size',
+  'font-stretch',
+  'font-style',
+  'font-variant',
+  'font-weight',
+  'height',
+  'letter-spacing',
+  'line-height',
+  'list-style-position',
+  'list-style-type',
+  'margin-bottom',
+  'margin-left',
+  'margin-right',
+  'margin-top',
+  'max-height',
+  'max-width',
+  'min-height',
+  'min-width',
+  'overflow-wrap',
+  'padding-bottom',
+  'padding-left',
+  'padding-right',
+  'padding-top',
+  'table-layout',
+  'text-align',
+  'text-align-last',
+  'text-decoration-line',
+  'text-decoration-style',
+  'text-decoration-thickness',
+  'text-indent',
+  'text-transform',
+  'vertical-align',
+  'white-space',
+  'width',
+  'word-break',
+  'word-spacing'
+];
+const unsafeStyleValuePattern = /(?:url\s*\(|expression\s*\(|@import|javascript:|var\s*\()/i;
+const cssWideKeywordPattern = /^(?:inherit|initial|revert|revert-layer|unset)$/i;
+const boxShorthandGroups = [
+  {
+    shorthand: 'margin',
+    longhands: ['margin-top', 'margin-right', 'margin-bottom', 'margin-left']
+  },
+  {
+    shorthand: 'padding',
+    longhands: ['padding-top', 'padding-right', 'padding-bottom', 'padding-left']
+  },
+  {
+    shorthand: 'border-style',
+    longhands: ['border-top-style', 'border-right-style', 'border-bottom-style', 'border-left-style']
+  },
+  {
+    shorthand: 'border-width',
+    longhands: ['border-top-width', 'border-right-width', 'border-bottom-width', 'border-left-width']
   }
+];
+const inlineImageDataUrlPattern = /^data:image\/(?:png|jpe?g|gif|webp|bmp|avif);base64,[a-z0-9+/=]+$/i;
+// http(s) only: a blob: URL is bound to its creating document, so keeping one
+// would store a dead reference that renders as a broken image after a reload.
+const remoteImageUrlPattern = /^https?:/i;
 
-  return sanitized.getAttribute('style') || '';
+function isSafeImageSource(value) {
+  if (typeof value !== 'string' || !value || value.length > screenshotDataUrlMaxLength) return false;
+
+  return inlineImageDataUrlPattern.test(value) || remoteImageUrlPattern.test(value);
 }
 
-const tableStyleTagNames = new Set([
-  'TABLE', 'THEAD', 'TBODY', 'TFOOT', 'TR', 'TD', 'TH', 'COL', 'COLGROUP', 'CAPTION'
+function sanitizeColorFreeStyle(value) {
+  const source = document.createElement('div');
+  source.setAttribute('style', value || '');
+  const declarations = [];
+  const groupedProperties = new Set();
+  const isUnsafeValue = (propertyValue) => cssWideKeywordPattern.test(propertyValue) ||
+    unsafeStyleValuePattern.test(propertyValue);
+
+  for (const group of boxShorthandGroups) {
+    const shorthandValue = source.style.getPropertyValue(group.shorthand).trim();
+    if (!shorthandValue || isUnsafeValue(shorthandValue)) continue;
+    group.longhands.forEach((longhand) => groupedProperties.add(longhand));
+    declarations.push(`${group.shorthand}: ${shorthandValue}`);
+  }
+
+  for (const property of colorFreeStyleProperties) {
+    if (groupedProperties.has(property)) continue;
+    const propertyValue = source.style.getPropertyValue(property).trim();
+    if (!propertyValue || isUnsafeValue(propertyValue)) continue;
+    declarations.push(`${property}: ${propertyValue}`);
+  }
+
+  return declarations.join('; ');
+}
+
+const tagAttributeAllowlist = {
+  COL: ['span', 'width'],
+  COLGROUP: ['span', 'width'],
+  FONT: ['face', 'size'],
+  LI: ['value'],
+  OL: ['reversed', 'start', 'type'],
+  TABLE: ['align', 'border', 'cellpadding', 'cellspacing', 'height', 'width'],
+  TD: ['align', 'colspan', 'height', 'rowspan', 'scope', 'valign', 'width'],
+  TH: ['align', 'colspan', 'height', 'rowspan', 'scope', 'valign', 'width'],
+  UL: ['type']
+};
+const alignmentValues = ['center', 'justify', 'left', 'right'];
+const verticalAlignmentValues = ['baseline', 'bottom', 'middle', 'top'];
+const scopeValues = ['col', 'colgroup', 'row', 'rowgroup'];
+const numericAttributeNames = new Set([
+  'border', 'cellpadding', 'cellspacing', 'colspan', 'rowspan', 'size', 'span', 'start', 'value'
 ]);
 
-function sanitizeTableAttribute(node, name, maximum) {
-  const value = node.getAttribute(name) || '';
-  if (!/^\d+$/.test(value)) return '';
+function sanitizeAttributeValue(name, value) {
+  if (name === 'reversed') return 'reversed';
 
-  const numericValue = Number(value);
-  return numericValue >= 1 && numericValue <= maximum ? String(numericValue) : '';
+  const trimmed = (value || '').trim();
+  if (!trimmed || trimmed.length > 120) return '';
+  if (name === 'width' || name === 'height') {
+    return /^\d{1,4}(?:%|px)?$/i.test(trimmed) ? trimmed : '';
+  }
+  if (numericAttributeNames.has(name)) {
+    if (!/^\d{1,4}$/.test(trimmed)) return '';
+    const numericValue = Number(trimmed);
+    if (name === 'colspan' || name === 'rowspan' || name === 'span') {
+      return numericValue >= 1 && numericValue <= 100 ? String(numericValue) : '';
+    }
+    return String(numericValue);
+  }
+  if (name === 'align') return alignmentValues.includes(trimmed.toLowerCase()) ? trimmed.toLowerCase() : '';
+  if (name === 'valign') return verticalAlignmentValues.includes(trimmed.toLowerCase()) ? trimmed.toLowerCase() : '';
+  if (name === 'scope') return scopeValues.includes(trimmed.toLowerCase()) ? trimmed.toLowerCase() : '';
+  if (name === 'type') return /^[a-z0-9]{1,10}$/i.test(trimmed) ? trimmed : '';
+  if (name === 'face') return /^[\p{L}\p{N} ,.\-]{1,80}$/u.test(trimmed) ? trimmed : '';
+
+  return '';
 }
 
 function sanitizeWebLinkUrl(value) {
@@ -1438,10 +1539,15 @@ function sanitizeDraftHTML(value) {
   const template = document.createElement('template');
   template.innerHTML = value;
   const allowedTags = new Set([
-    'BLOCKQUOTE', 'BR', 'CAPTION', 'COL', 'COLGROUP', 'DIV', 'LI', 'OL', 'P', 'SPAN',
-    'TABLE', 'TBODY', 'TD', 'TFOOT', 'TH', 'THEAD', 'TR', 'UL'
+    'B', 'BLOCKQUOTE', 'BR', 'CAPTION', 'CITE', 'CODE', 'COL', 'COLGROUP', 'DD', 'DEL',
+    'DIV', 'DL', 'DT', 'EM', 'FONT', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'HR', 'I',
+    'INS', 'LI', 'OL', 'P', 'PRE', 'Q', 'S', 'SMALL', 'SPAN', 'STRIKE', 'STRONG',
+    'SUB', 'SUP', 'TABLE', 'TBODY', 'TD', 'TFOOT', 'TH', 'THEAD', 'TR', 'U', 'UL'
   ]);
-  const dangerousTags = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'FORM', 'LINK', 'META']);
+  const dangerousTags = new Set([
+    'AUDIO', 'BASE', 'EMBED', 'FORM', 'HEAD', 'IFRAME', 'LINK', 'MATH', 'META',
+    'NOSCRIPT', 'OBJECT', 'SCRIPT', 'STYLE', 'SVG', 'TEMPLATE', 'TITLE', 'VIDEO'
+  ]);
 
   const sanitizeChildren = (parent) => {
     [...parent.childNodes].forEach((node) => {
@@ -1466,16 +1572,24 @@ function sanitizeDraftHTML(value) {
       }
 
       if (tagName === 'IMG') {
-        const source = node.getAttribute('src') || '';
-        if (!isValidScreenshotDataUrl(source) || source.length > screenshotDataUrlMaxLength) {
+        const source = (node.getAttribute('src') || '').trim();
+        if (!isSafeImageSource(source)) {
           node.remove();
           return;
         }
+
+        const alt = (node.getAttribute('alt') || '').trim().slice(0, 200);
+        const width = sanitizeAttributeValue('width', node.getAttribute('width') || '');
+        const height = sanitizeAttributeValue('height', node.getAttribute('height') || '');
+        const safeStyle = sanitizeColorFreeStyle(node.getAttribute('style'));
         node.replaceChildren();
         [...node.attributes].forEach((attribute) => node.removeAttribute(attribute.name));
         node.setAttribute('src', source);
-        node.setAttribute('alt', getLangPack().screenshotAlt);
+        if (alt) node.setAttribute('alt', alt);
         node.setAttribute('draggable', 'false');
+        if (width) node.setAttribute('width', width);
+        if (height) node.setAttribute('height', height);
+        if (safeStyle) node.setAttribute('style', safeStyle);
         return;
       }
 
@@ -1515,20 +1629,11 @@ function sanitizeDraftHTML(value) {
         return;
       }
 
-      const safeStyle = tableStyleTagNames.has(tagName)
-        ? sanitizeSafeTableStyle(node.getAttribute('style'))
-        : '';
-      const safeRowSpan = (tagName === 'TD' || tagName === 'TH')
-        ? sanitizeTableAttribute(node, 'rowspan', 100)
-        : '';
-      const safeColSpan = (tagName === 'TD' || tagName === 'TH')
-        ? sanitizeTableAttribute(node, 'colspan', 100)
-        : '';
-      const safeSpan = tagName === 'COL' ? sanitizeTableAttribute(node, 'span', 100) : '';
-      const scope = node.getAttribute('scope') || '';
-      const safeScope = tagName === 'TH' && ['col', 'colgroup', 'row', 'rowgroup'].includes(scope)
-        ? scope
-        : '';
+      const safeStyle = sanitizeColorFreeStyle(node.getAttribute('style'));
+      const safeAttributes = (tagAttributeAllowlist[tagName] || [])
+        .filter((name) => node.hasAttribute(name))
+        .map((name) => [name, sanitizeAttributeValue(name, node.getAttribute(name) || '')])
+        .filter(([, attributeValue]) => attributeValue);
 
       if (!allowedTags.has(tagName)) {
         sanitizeChildren(node);
@@ -1540,10 +1645,9 @@ function sanitizeDraftHTML(value) {
 
       [...node.attributes].forEach((attribute) => node.removeAttribute(attribute.name));
       if (safeStyle) node.setAttribute('style', safeStyle);
-      if (safeRowSpan) node.setAttribute('rowspan', safeRowSpan);
-      if (safeColSpan) node.setAttribute('colspan', safeColSpan);
-      if (safeSpan) node.setAttribute('span', safeSpan);
-      if (safeScope) node.setAttribute('scope', safeScope);
+      for (const [attributeName, attributeValue] of safeAttributes) {
+        node.setAttribute(attributeName, attributeValue);
+      }
       sanitizeChildren(node);
     });
   };
@@ -1561,7 +1665,8 @@ function reconcileRestoredTccNote(record, currentCrsNote) {
   };
   const tccNotitie = document.getElementById('tccNotitie');
 
-  if (currentCrsNote !== null && !noteState.hasManualTccNoteChange && tccNotitie) {
+  const hasLocalScreenshot = Boolean(tccNotitie?.querySelector('img'));
+  if (currentCrsNote !== null && !noteState.hasManualTccNoteChange && tccNotitie && !hasLocalScreenshot) {
     tccNotitie.textContent = currentCrsNote;
   }
 
@@ -2345,6 +2450,7 @@ function handleScreenshotRemove(event) {
 
   const screenshotItem = event.currentTarget.closest('.screenshot-item');
   if (!screenshotItem) return;
+  const fieldId = screenshotItem.parentElement?.id || '';
 
   const precedingNode = screenshotItem.previousSibling;
   const followingNode = screenshotItem.nextSibling;
@@ -2357,6 +2463,7 @@ function handleScreenshotRemove(event) {
     followingNode.remove();
   }
   screenshotItem.remove();
+  if (fieldId === 'tccNotitie') hasManualTccNoteChange = true;
   updatePreview();
   scheduleDraftSave();
 }
@@ -2382,6 +2489,12 @@ function appendScreenshotToField(targetField, dataUrl) {
   field.appendChild(createScreenshotItem(dataUrl));
   field.classList.remove('error');
   field.setAttribute('aria-invalid', 'false');
+  // A screenshot is local content the CRS note cannot express, so it marks the
+  // note as manually changed and protects it from a silent CRS overwrite.
+  if (targetField === 'tccNotitie') {
+    hasManualTccNoteChange = true;
+    lastIgnoredCrsTccNote = null;
+  }
   updatePreview();
   scheduleDraftSave();
   return true;
