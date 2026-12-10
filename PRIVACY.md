@@ -1,6 +1,6 @@
 # Privacybeleid - Moderator Template Helper
 
-**Laatst bijgewerkt:** 3 augustus 2026
+**Laatst bijgewerkt:** 10 december 2026
 
 De "Moderator Template Helper" Chrome-extensie hecht grote waarde aan uw privacy. De extensie draait lokaal in uw browser en gebruikt gegevens alleen om het vraag- en antwoordtemplate te vullen.
 
@@ -15,6 +15,8 @@ Om navigatie binnen dezelfde CRS-browsertab te herkennen, bewaart de extensie in
 Wij verzenden, delen of verkopen geen CRS- of gebruikersgegevens aan derden. De extensie bevat geen analytics, tracking, advertenties of externe scripts.
 
 Bij het openen controleert de extensie eenmaal via de publieke GitHub Releases API of er een nieuwere stabiele versie beschikbaar is. Die anonieme, alleen-lezen aanvraag bevat geen CRS-inhoud, templategegevens, klantnummers, andere identificerende gegevens, inloggegevens of referrer. Alleen de openbare releasetag wordt gebruikt om een kleine updatebel te tonen. GitHub kan technische verbindingsgegevens, zoals uw IP-adres, verwerken volgens zijn eigen privacybeleid.
+
+Plakt u zelf een bericht met een afbeelding waarvan de bron een externe URL is, dan haalt uw browser die afbeelding op bij die bron om hem in het voorbeeld te tonen. Dat is dezelfde aanvraag die een normale webpagina zou doen. De extensie verstuurt daarbij geen CRS-inhoud, templategegevens of klantnummers naar de bron van de afbeelding; zij vraagt alleen de afbeelding op. Afbeeldingen die u via de screenshotknop maakt, blijven volledig lokaal.
 
 ### 3. Toestemmingen
 De templateknop en inhoudscripts draaien alleen op het CRS-portaal. De beperkte toestemming `storage` wordt uitsluitend gebruikt voor de extensie-eigen tabstatus en lokale instellingen. Voor de door de gebruiker gestarte screenshotfunctie moet Chrome de algemene capturebevoegdheid toestaan; de extensie accepteert screenshotverzoeken in code uitsluitend van het actieve CRS-tabblad. Er wordt niet meegelezen met andere websites of browseractiviteiten.

@@ -1,5 +1,13 @@
 # Changelog
 
+## [5.1.0] - 2026-12-10
+
+- **Fixed:** Geplakte screenshots verdwijnen niet meer zodra de opmaak wordt gefilterd. Het filter accepteert nu PNG-, JPEG-, WebP-, GIF-, BMP- en AVIF-afbeeldingen als data-URL én `https`-, `http`- en `blob`-bronnen; alleen PNG-data-URL's overleefden voorheen.
+- **Changed:** Plakken filtert alleen nog kleur. Vet, cursief, onderstreept, doorgehaald, koppen, lijsten, lettertype en -grootte, tabelranden, celpadding, kolombreedtes en uitlijning blijven behouden in de velden, de preview en de gekopieerde Teams-output.
+- **Changed:** Tekst-, achtergrond- en randkleuren worden nog steeds verwijderd, ook uit CSS-shorthands. Scripts, iframes, formulieren en `on*`-attributen blijven geblokkeerd.
+- **Changed:** Een geplakte veilige `http`- of `https`-link blijft zoals in v5.0.10 volledige URL-tekst; de filterwijziging raakt het linkgedrag niet.
+- **Changed:** De technische manifestversie en de zichtbare releaseversie zijn beide `5.1.0`.
+
 ## [5.0.11] - 2026-08-03
 
 - **Added:** Onderaan de template verschijnt een subtiele, aanklikbare updatebel wanneer GitHub een nieuwere stabiele release heeft dan de gebruikte versie. De bel opent de nieuwste GitHub-release in een nieuw tabblad.

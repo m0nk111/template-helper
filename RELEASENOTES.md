@@ -1,14 +1,15 @@
-# v5.0.11 Release Notes
+# v5.1.0 Release Notes
 
 ## Nederlandse uitleg
-Deze release notes bevatten eerst de Nederlandse versie en daarna de Engelse versie. Deze definitieve release gebruikt Chrome-manifestversie `5.0.11` en toont `5.0.11` als zichtbare versie.
+Deze release notes bevatten eerst de Nederlandse versie en daarna de Engelse versie. Deze release gebruikt Chrome-manifestversie `5.1.0` en toont `5.1.0` als zichtbare versie.
 
 ## Nederlandse versie
 
-### Changelog v5.0.11
-- **Updatebel:** Onderaan de template licht een subtiele, aanklikbare bel op wanneer GitHub een nieuwere stabiele release heeft dan de gebruikte versie.
-- **Direct naar de release:** Een klik opent altijd de nieuwste GitHub-release in een nieuw tabblad.
-- **Privacybewust:** De controle leest alleen een publieke releasetag, gebruikt geen inloggegevens of referrer en blijft onzichtbaar bij fouten, ongeldige versies en prereleases.
+### Changelog v5.1.0
+- **Screenshots blijven staan:** Een geplakt bericht met een screenshot houdt zijn afbeelding nu in het invoerveld, in de preview en in de gekopieerde Teams-output. Voorheen overleefde alleen een PNG-data-URL het filter en verdwenen JPEG-, WebP-, GIF-, BMP- en AVIF-afbeeldingen en `https`-, `http`- en `blob`-bronnen.
+- **Alleen kleur wordt gefilterd:** Vet, cursief, onderstreept, doorgehaald, koppen, lijsten, lettertype en -grootte, tabelranden, celpadding, kolombreedtes en uitlijning worden niet meer weggefilterd.
+- **Wat weg blijft:** tekst-, achtergrond- en randkleuren (ook in CSS-shorthands), scripts, iframes, formulieren en `on*`-attributen.
+- **Links ongewijzigd:** een geplakte veilige `http`- of `https`-link blijft volledige URL-tekst, zoals sinds v5.0.10.
 
 ### Installatie Instructies
 1. Download het `.zip` bestand en pak het uit
@@ -21,7 +22,7 @@ Of download `standalone-template-v[versie].html` en open dit direct in je browse
 
 ### Volledig feature-overzicht
 Alle huidige features staan in de root README:
-https://github.com/m0nk111/template-helper/blob/v5.0.11/README.md
+https://github.com/m0nk111/template-helper/blob/v5.1.0/README.md
 
 ### Disclaimer
 Gebruik deze tool volledig op eigen risico. Voor zover wettelijk toegestaan aanvaardt de maker geen enkele aansprakelijkheid voor schade, gegevensverlies, fouten of andere gevolgen die voortvloeien uit het gebruik of het niet kunnen gebruiken van deze tool. Controleer inhoud altijd zelf voordat je deze verstuurt of verwerkt.
@@ -34,10 +35,11 @@ Heb je een probleem ontdekt? Het makkelijkste is om hier op GitHub even een issu
 
 ## English version
 
-### Changelog v5.0.11
-- **Update bell:** A subtle, clickable bell lights up at the bottom of the template when GitHub has a newer stable release than the version in use.
-- **Direct to the release:** Clicking it always opens the latest GitHub release in a new tab.
-- **Privacy-conscious:** The check reads only a public release tag, uses no credentials or referrer, and remains invisible for errors, invalid versions, and prereleases.
+### Changelog v5.1.0
+- **Screenshots stay put:** A pasted message that contains a screenshot now keeps its image in the input field, in the preview, and in the copied Teams output. Previously only a PNG data URL survived the filter; JPEG, WebP, GIF, BMP, and AVIF images and `https`, `http`, and `blob` sources disappeared.
+- **Color is the only thing filtered:** Bold, italic, underline, strikethrough, headings, lists, font family and size, table borders, cell padding, column widths, and alignment are no longer stripped.
+- **Still removed:** text, background, and border colors (including in CSS shorthands), scripts, iframes, forms, and `on*` attributes.
+- **Links unchanged:** a pasted safe `http` or `https` link still becomes full URL text, as since v5.0.10.
 
 ### Installation Instructions
 1. Download the `.zip` file and extract it
@@ -50,7 +52,7 @@ Or download `standalone-template-v[version].html` and open it directly in your b
 
 ### Complete Feature Overview
 For the complete feature set, see the root README:
-https://github.com/m0nk111/template-helper/blob/v5.0.11/README.md
+https://github.com/m0nk111/template-helper/blob/v5.1.0/README.md
 
 ### Disclaimer
 Use this tool entirely at your own risk. To the fullest extent permitted by law, the creator accepts no liability for damage, data loss, errors, or other consequences arising from use or inability to use this tool. Always review content before sending or processing it.
