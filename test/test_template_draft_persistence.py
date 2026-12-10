@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import signal
+import shutil
 import subprocess
 import tempfile
 import time
@@ -84,8 +85,11 @@ def navigate_template(page: DevToolsPage, url: str) -> None:
 def draft_page() -> Iterator[DevToolsPage]:
     debug_port = find_free_tcp_port()
     template_url = build_template_url(CUSTOMER_NUMBER, 'CRS startnotitie')
+    profile_dir = tempfile.mkdtemp(prefix='template-helper-draft-chrome-')
+    chrome_process: subprocess.Popen[bytes] | None = None
+    page: DevToolsPage | None = None
 
-    with tempfile.TemporaryDirectory(prefix='template-helper-draft-chrome-') as profile_dir:
+    try:
         chrome_process = subprocess.Popen(
             [
                 'google-chrome',
@@ -103,17 +107,18 @@ def draft_page() -> Iterator[DevToolsPage]:
             stderr=subprocess.DEVNULL,
             start_new_session=True,
         )
-        page: DevToolsPage | None = None
-
-        try:
-            page = DevToolsPage(wait_for_page_websocket_url(debug_port))
-            wait_for_template_script(page)
-            wait_for_draft_ready(page)
-            yield page
-        finally:
-            if page is not None:
-                page.close()
+        page = DevToolsPage(wait_for_page_websocket_url(debug_port))
+        wait_for_template_script(page)
+        wait_for_draft_ready(page)
+        yield page
+    finally:
+        if page is not None:
+            page.close()
+        if chrome_process is not None:
             stop_chrome_process_group(chrome_process)
+        # Chrome keeps writing into its profile for a moment after shutdown, and
+        # the directory is disposable, so leftovers must not fail the test.
+        shutil.rmtree(profile_dir, ignore_errors=True)
 
 
 def test_same_customer_restores_fields_and_screenshots_after_reload(

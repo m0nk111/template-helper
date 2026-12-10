@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import socket
+import shutil
 import subprocess
 import tempfile
 import time
@@ -129,8 +130,11 @@ def stop_chrome(process: subprocess.Popen[bytes]) -> None:
 @pytest.fixture
 def template_page() -> Iterator[DevToolsPage]:
     debug_port = find_free_tcp_port()
+    profile_dir = tempfile.mkdtemp(prefix='template-helper-chrome-')
+    chrome_process: subprocess.Popen[bytes] | None = None
+    page: DevToolsPage | None = None
 
-    with tempfile.TemporaryDirectory(prefix='template-helper-chrome-') as profile_dir:
+    try:
         chrome_process = subprocess.Popen(
             [
                 'google-chrome',
@@ -147,16 +151,17 @@ def template_page() -> Iterator[DevToolsPage]:
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
-        page: DevToolsPage | None = None
-
-        try:
-            page = DevToolsPage(wait_for_page_websocket_url(debug_port))
-            wait_for_template_script(page)
-            yield page
-        finally:
-            if page is not None:
-                page.close()
+        page = DevToolsPage(wait_for_page_websocket_url(debug_port))
+        wait_for_template_script(page)
+        yield page
+    finally:
+        if page is not None:
+            page.close()
+        if chrome_process is not None:
             stop_chrome(chrome_process)
+        # Chrome keeps writing into its profile for a moment after SIGTERM, and
+        # the directory is disposable, so leftovers must not fail the test.
+        shutil.rmtree(profile_dir, ignore_errors=True)
 
 
 def test_screenshot_can_be_removed_without_leaking_controls_into_export(

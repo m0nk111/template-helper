@@ -311,6 +311,103 @@
       line-height: 1.7;
     }
 
+    .capture-tab-picker {
+      position: fixed;
+      z-index: 2147483000;
+      width: min(340px, calc(100vw - 16px));
+      max-height: min(420px, calc(100vh - 16px));
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      color: var(--text);
+      font-size: 12px;
+    }
+
+    .capture-tab-picker-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .capture-tab-picker-title { font-weight: 600; }
+
+    .capture-tab-picker-close {
+      flex: 0 0 auto;
+      width: 24px;
+      height: 24px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--card);
+      color: var(--text-dim);
+      cursor: pointer;
+      font-size: 15px;
+      line-height: 1;
+    }
+
+    .capture-tab-picker-close:hover { color: var(--text); border-color: var(--text-dim); }
+
+    .capture-tab-picker-hint {
+      color: var(--text-dim);
+      font-size: 11px;
+      line-height: 1.5;
+    }
+
+    .capture-tab-picker-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      overflow-y: auto;
+    }
+
+    .capture-tab-picker-item {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 2px;
+      width: 100%;
+      padding: 8px;
+      text-align: left;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      cursor: pointer;
+      font: inherit;
+    }
+
+    .capture-tab-picker-item:hover,
+    .capture-tab-picker-item:focus-visible {
+      border-color: var(--accent);
+      outline: none;
+    }
+
+    .capture-tab-picker-item-title {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-weight: 600;
+    }
+
+    .capture-tab-picker-item-host,
+    .capture-tab-picker-item-badge {
+      color: var(--text-dim);
+      font-size: 11px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .capture-tab-picker-item-badge { font-style: italic; }
+
     .rules summary {
       cursor: pointer;
       font-weight: 600;

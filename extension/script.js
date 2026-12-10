@@ -226,6 +226,33 @@ const draftRecordVersion = 1;
 const draftMaxAgeMs = 24 * 60 * 60 * 1000;
 const draftSaveDelayMs = 250;
 const crsOrigin = 'https://crs.gw.dfnld.nl';
+
+// The sidebar is a chrome-extension page embedded in the hosting page, so every
+// postMessage needs that page's real origin. The content script passes it along
+// and the document referrer is the fallback; CRS stays the last resort.
+function resolveParentOrigin() {
+  const candidates = [];
+  try {
+    candidates.push(new URLSearchParams(window.location.search).get('parentOrigin'));
+  } catch {
+    // Ignore a malformed query string and fall through to the referrer.
+  }
+  candidates.push(document.referrer);
+
+  for (const candidate of candidates) {
+    if (typeof candidate !== 'string' || candidate.length === 0) continue;
+    try {
+      const url = new URL(candidate);
+      if (url.protocol === 'https:' || url.protocol === 'http:') return url.origin;
+    } catch {
+      // Not a usable origin, try the next candidate.
+    }
+  }
+
+  return crsOrigin;
+}
+
+const parentOrigin = resolveParentOrigin();
 const crsNoteUpdateMessageType = 'template-helper:crs-note-update';
 const tccNoteUpdateMessageType = 'template-helper:tcc-note-update';
 const crsNoteMaxLength = 50000;
@@ -233,10 +260,19 @@ const tccNoteSyncDelayMs = 300;
 const crsScreenshotRequestMessageType = 'template-helper:screenshot-request';
 const crsScreenshotResultMessageType = 'template-helper:screenshot-result';
 const crsScreenshotErrorMessageType = 'template-helper:screenshot-error';
+const captureTabListRequestMessageType = 'template-helper:list-capture-tabs';
+const captureTabRequestMessageType = 'template-helper:capture-tab';
+const captureTabListMessageType = 'template-helper:capture-tab-list';
+const captureTabResultMessageType = 'template-helper:capture-tab-result';
+const captureTabErrorMessageType = 'template-helper:capture-tab-error';
 const screenshotTargetFields = [...allRichTextFields];
 const screenshotDataUrlMaxLength = 20 * 1024 * 1024;
 const draftMaxFieldLength = screenshotDataUrlMaxLength * 4;
 const screenshotRequestTimeoutMs = 10000;
+const captureTabListTimeoutMs = 6000;
+const captureTabRequestTimeoutMs = 20000;
+const captureTabLongPressMs = 450;
+const captureTabLongPressMoveTolerancePx = 12;
 const translationCache = new Map();
 let translateQueue = Promise.resolve();
 let lastTranslateRequestAt = 0;
@@ -861,6 +897,10 @@ async function initializeDraftPersistence(draftId, customerContext, currentCrsNo
 let pendingCrsTccNote = null;
 let lastIgnoredCrsTccNote = null;
 let pendingScreenshotRequest = null;
+let pendingCaptureTabListRequest = null;
+let pendingCaptureTabRequest = null;
+let captureTabPicker = null;
+let captureTabPressTriggeredPicker = false;
 
 const i18n = {
   nl: {
@@ -921,7 +961,7 @@ const i18n = {
     buttons: {
       copy: '📋 Kopieer naar klembord',
       clear: 'Wissen',
-      captureScreenshot: 'Maak screenshot van CRS',
+      captureScreenshot: 'Screenshot van deze pagina (lang indrukken: kies een andere tab)',
       removeScreenshot: 'Verwijder screenshot',
       languageTitle: 'Wissel taal en vertaal inhoud',
       themeTitle: 'Wissel Licht/Donker'
@@ -956,7 +996,13 @@ const i18n = {
       added: '📸 Screenshot toegevoegd.',
       failed: '⚠️ Screenshot maken is mislukt. Probeer opnieuw.',
       permissionDenied: '⚠️ Screenshotcapture is niet toegestaan. Herlaad de extensie in chrome://extensions/ en sta de nieuwe toestemming toe.',
-      unavailable: '⚠️ Screenshots maken werkt alleen vanuit CRS.'
+      unavailable: '⚠️ Screenshots maken werkt alleen vanuit CRS.',
+      capturingTab: '📸 Screenshot van de gekozen tab maken...',
+      pickerTitle: '📸 Screenshot van welke tab?',
+      pickerHint: 'Klik op een tab om de zichtbare pagina vast te leggen.',
+      pickerEmpty: 'ℹ️ Geen andere tabs gevonden om vast te leggen.',
+      pickerClose: 'Sluiten',
+      otherWindow: 'ander venster'
     },
     screenshotAlt: 'CRS-schermafbeelding',
     outputLabels: {
@@ -1036,7 +1082,7 @@ const i18n = {
     buttons: {
       copy: '📋 Copy to clipboard',
       clear: 'Clear',
-      captureScreenshot: 'Capture screenshot from CRS',
+      captureScreenshot: 'Screenshot this page (long-press: pick another tab)',
       removeScreenshot: 'Remove screenshot',
       languageTitle: 'Switch language and translate content',
       themeTitle: 'Switch Light/Dark'
@@ -1071,7 +1117,13 @@ const i18n = {
       added: '📸 Screenshot added.',
       failed: '⚠️ Screenshot capture failed. Try again.',
       permissionDenied: '⚠️ Screenshot capture is not allowed. Reload the extension in chrome://extensions/ and allow the new permission.',
-      unavailable: '⚠️ Screenshot capture only works from CRS.'
+      unavailable: '⚠️ Screenshot capture only works from CRS.',
+      capturingTab: '📸 Capturing the selected tab...',
+      pickerTitle: '📸 Screenshot from which tab?',
+      pickerHint: 'Click a tab to capture its visible page.',
+      pickerEmpty: 'ℹ️ No other tabs found to capture.',
+      pickerClose: 'Close',
+      otherWindow: 'other window'
     },
     screenshotAlt: 'CRS screenshot',
     outputLabels: {
@@ -1494,7 +1546,7 @@ function handleTccNotitieInput() {
     window.parent.postMessage({
       type: tccNoteUpdateMessageType,
       note
-    }, crsOrigin);
+    }, parentOrigin);
   }, tccNoteSyncDelayMs);
 }
 
@@ -1631,6 +1683,12 @@ function appendScreenshotToField(targetField, dataUrl) {
 
 function requestCrsScreenshot(event) {
   const targetField = event.currentTarget.dataset.screenshotTarget;
+  // The release click of a press that opened the tab picker belongs to that
+  // gesture, no matter how long the button was held.
+  if (captureTabPressTriggeredPicker) {
+    captureTabPressTriggeredPicker = false;
+    return;
+  }
   if (!screenshotTargetFields.includes(targetField) || pendingScreenshotRequest) return;
 
   const status = getLangPack().screenshotStatus;
@@ -1654,7 +1712,7 @@ function requestCrsScreenshot(event) {
     type: crsScreenshotRequestMessageType,
     targetField,
     requestId
-  }, crsOrigin);
+  }, parentOrigin);
 }
 
 function handleCrsScreenshotMessage(data) {
@@ -1677,6 +1735,342 @@ function handleCrsScreenshotMessage(data) {
   }
 
   showStatusToast(getLangPack().screenshotStatus.added, 2600);
+}
+
+function isEmbeddedInSidebar() {
+  return window.parent !== window;
+}
+
+function createCaptureTabRequestId() {
+  return createScreenshotRequestId();
+}
+
+function sanitizeCaptureTabEntries(rawTabs) {
+  if (!Array.isArray(rawTabs)) return [];
+
+  const tabs = [];
+  rawTabs.forEach((entry) => {
+    if (!entry || typeof entry !== 'object' || !Number.isInteger(entry.id) || entry.id < 0) return;
+    if (typeof entry.url !== 'string' || entry.url.length === 0) return;
+    tabs.push({
+      id: entry.id,
+      title: typeof entry.title === 'string' ? entry.title.slice(0, 120) : '',
+      url: entry.url.slice(0, 2048),
+      windowId: Number.isInteger(entry.windowId) ? entry.windowId : 0,
+      active: entry.active === true,
+      otherWindow: entry.otherWindow === true
+    });
+  });
+
+  return tabs.slice(0, 60);
+}
+
+function requestCaptureTabList() {
+  if (!isEmbeddedInSidebar()) {
+    return Promise.resolve({ ok: false, errorCode: 'invalid-capture-context' });
+  }
+
+  const requestId = createCaptureTabRequestId();
+  return new Promise((resolve) => {
+    const timeoutId = setTimeout(() => {
+      if (!pendingCaptureTabListRequest || pendingCaptureTabListRequest.requestId !== requestId) return;
+      pendingCaptureTabListRequest = null;
+      resolve({ ok: false, errorCode: 'capture-timeout' });
+    }, captureTabListTimeoutMs);
+
+    pendingCaptureTabListRequest = { requestId, timeoutId, resolve };
+    window.parent.postMessage({ type: captureTabListRequestMessageType, requestId }, parentOrigin);
+  });
+}
+
+function requestCaptureTab(tabId, targetField) {
+  if (!isEmbeddedInSidebar() ||
+    !Number.isInteger(tabId) || tabId < 0 ||
+    !screenshotTargetFields.includes(targetField)) {
+    return Promise.resolve({ ok: false, errorCode: 'invalid-capture-context' });
+  }
+
+  const requestId = createCaptureTabRequestId();
+  return new Promise((resolve) => {
+    const timeoutId = setTimeout(() => {
+      if (!pendingCaptureTabRequest || pendingCaptureTabRequest.requestId !== requestId) return;
+      pendingCaptureTabRequest = null;
+      resolve({ ok: false, errorCode: 'capture-timeout' });
+    }, captureTabRequestTimeoutMs);
+
+    pendingCaptureTabRequest = { requestId, targetField, timeoutId, resolve };
+    window.parent.postMessage({ type: captureTabRequestMessageType, requestId, tabId }, parentOrigin);
+  });
+}
+
+function handleCaptureTabMessage(data) {
+  if (data.type === captureTabListMessageType) {
+    const request = pendingCaptureTabListRequest;
+    if (!request || request.requestId !== data.requestId) return;
+
+    const isList = hasExactMessageKeys(data, ['type', 'requestId', 'tabs']) && Array.isArray(data.tabs);
+    const isError = hasExactMessageKeys(data, ['type', 'requestId', 'errorCode']) &&
+      typeof data.errorCode === 'string' && data.errorCode.length <= 80;
+    if (!isList && !isError) return;
+
+    pendingCaptureTabListRequest = null;
+    clearTimeout(request.timeoutId);
+    request.resolve(isList
+      ? { ok: true, tabs: sanitizeCaptureTabEntries(data.tabs) }
+      : { ok: false, errorCode: data.errorCode });
+    return;
+  }
+
+  const request = pendingCaptureTabRequest;
+  if (!request || request.requestId !== data.requestId) return;
+
+  if (data.type === captureTabResultMessageType) {
+    if (!hasExactMessageKeys(data, ['type', 'requestId', 'imageDataUrl']) ||
+      !isValidScreenshotDataUrl(data.imageDataUrl)) return;
+
+    pendingCaptureTabRequest = null;
+    clearTimeout(request.timeoutId);
+    request.resolve({ ok: true, imageDataUrl: data.imageDataUrl });
+    return;
+  }
+
+  if (data.type === captureTabErrorMessageType &&
+    hasExactMessageKeys(data, ['type', 'requestId', 'errorCode']) &&
+    typeof data.errorCode === 'string' && data.errorCode.length <= 80) {
+    pendingCaptureTabRequest = null;
+    clearTimeout(request.timeoutId);
+    request.resolve({ ok: false, errorCode: data.errorCode });
+  }
+}
+
+function closeCaptureTabPicker() {
+  if (!captureTabPicker) return;
+
+  document.removeEventListener('click', handleCaptureTabPickerOutsideClick, true);
+  document.removeEventListener('keydown', handleCaptureTabPickerKeydown, true);
+  captureTabPicker.remove();
+  captureTabPicker = null;
+}
+
+function handleCaptureTabPickerOutsideClick(event) {
+  if (!captureTabPicker) return;
+
+  const target = event.target;
+  // Releasing a long press fires a click on the screenshot button itself; that
+  // gesture opened the picker and must not close it again.
+  if (target instanceof Element && target.closest('.btn-capture-screenshot')) return;
+  if (captureTabPicker.contains(target)) return;
+
+  captureTabPressTriggeredPicker = false;
+  closeCaptureTabPicker();
+}
+
+function handleCaptureTabPickerKeydown(event) {
+  if (!captureTabPicker || event.key !== 'Escape') return;
+  event.preventDefault();
+  captureTabPressTriggeredPicker = false;
+  closeCaptureTabPicker();
+}
+
+function createCaptureTabPickerRow(tab, targetField, status) {
+  const row = document.createElement('button');
+  row.type = 'button';
+  row.className = 'capture-tab-picker-item';
+  row.setAttribute('role', 'option');
+
+  const title = document.createElement('span');
+  title.className = 'capture-tab-picker-item-title';
+  title.textContent = tab.title || tab.url || `Tab ${tab.id}`;
+  row.appendChild(title);
+
+  let host = '';
+  try {
+    host = new URL(tab.url).host;
+  } catch {
+    host = '';
+  }
+
+  if (host) {
+    const hostLabel = document.createElement('span');
+    hostLabel.className = 'capture-tab-picker-item-host';
+    hostLabel.textContent = host;
+    row.appendChild(hostLabel);
+  }
+
+  if (tab.otherWindow) {
+    const badge = document.createElement('span');
+    badge.className = 'capture-tab-picker-item-badge';
+    badge.textContent = status.otherWindow;
+    row.appendChild(badge);
+  }
+
+  row.addEventListener('click', () => {
+    closeCaptureTabPicker();
+    void captureSelectedTab(tab.id, targetField);
+  });
+
+  return row;
+}
+
+function renderCaptureTabPicker(tabs, targetField, anchorButton) {
+  closeCaptureTabPicker();
+  if (!screenshotTargetFields.includes(targetField)) return null;
+
+  const status = getLangPack().screenshotStatus;
+  const entries = sanitizeCaptureTabEntries(tabs);
+
+  const picker = document.createElement('div');
+  picker.className = 'capture-tab-picker';
+  picker.setAttribute('role', 'dialog');
+  picker.setAttribute('aria-label', status.pickerTitle.replace(/^📸\s*/, ''));
+
+  const header = document.createElement('div');
+  header.className = 'capture-tab-picker-header';
+
+  const title = document.createElement('span');
+  title.className = 'capture-tab-picker-title';
+  title.textContent = status.pickerTitle;
+  header.appendChild(title);
+
+  const closeButton = document.createElement('button');
+  closeButton.type = 'button';
+  closeButton.className = 'capture-tab-picker-close';
+  closeButton.textContent = '×';
+  closeButton.title = status.pickerClose;
+  closeButton.setAttribute('aria-label', status.pickerClose);
+  closeButton.addEventListener('click', closeCaptureTabPicker);
+  header.appendChild(closeButton);
+  picker.appendChild(header);
+
+  const hint = document.createElement('p');
+  hint.className = 'capture-tab-picker-hint';
+  hint.textContent = entries.length > 0 ? status.pickerHint : status.pickerEmpty;
+  picker.appendChild(hint);
+
+  if (entries.length > 0) {
+    const list = document.createElement('div');
+    list.className = 'capture-tab-picker-list';
+    list.setAttribute('role', 'listbox');
+    entries.forEach((tab) => list.appendChild(createCaptureTabPickerRow(tab, targetField, status)));
+    picker.appendChild(list);
+  }
+
+  document.body.appendChild(picker);
+  captureTabPicker = picker;
+  positionCaptureTabPicker(picker, anchorButton);
+
+  document.addEventListener('keydown', handleCaptureTabPickerKeydown, true);
+  setTimeout(() => document.addEventListener('click', handleCaptureTabPickerOutsideClick, true), 0);
+
+  const firstItem = picker.querySelector('.capture-tab-picker-item');
+  (firstItem || closeButton).focus();
+  return picker;
+}
+
+function positionCaptureTabPicker(picker, anchorButton) {
+  picker.style.removeProperty('left');
+  picker.style.removeProperty('top');
+  if (!anchorButton || typeof anchorButton.getBoundingClientRect !== 'function') return;
+
+  const anchorRect = anchorButton.getBoundingClientRect();
+  const viewportPadding = 8;
+  const pickerRect = picker.getBoundingClientRect();
+  const maxLeft = Math.max(viewportPadding, window.innerWidth - pickerRect.width - viewportPadding);
+  const left = Math.min(Math.max(viewportPadding, anchorRect.left), maxLeft);
+  const spaceBelow = window.innerHeight - anchorRect.bottom;
+  const top = spaceBelow >= pickerRect.height + viewportPadding
+    ? anchorRect.bottom + 4
+    : Math.max(viewportPadding, anchorRect.top - pickerRect.height - 4);
+
+  picker.style.left = `${Math.round(left)}px`;
+  picker.style.top = `${Math.round(top)}px`;
+}
+
+async function openCaptureTabPicker(anchorButton) {
+  if (!anchorButton || pendingCaptureTabRequest || pendingCaptureTabListRequest) return;
+
+  const targetField = anchorButton.dataset.screenshotTarget;
+  if (!screenshotTargetFields.includes(targetField)) return;
+
+  const result = await requestCaptureTabList();
+  if (!result.ok) {
+    showStatusToast(getScreenshotErrorMessage(result.errorCode), 5200);
+    return;
+  }
+
+  renderCaptureTabPicker(result.tabs, targetField, anchorButton);
+}
+
+async function captureSelectedTab(tabId, targetField) {
+  const status = getLangPack().screenshotStatus;
+  setScreenshotCaptureButtonsDisabled(true);
+  showStatusToast(status.capturingTab, captureTabRequestTimeoutMs);
+
+  const result = await requestCaptureTab(tabId, targetField);
+  setScreenshotCaptureButtonsDisabled(false);
+
+  if (!result.ok) {
+    showStatusToast(getScreenshotErrorMessage(result.errorCode), 5200);
+    return;
+  }
+
+  if (!isValidScreenshotDataUrl(result.imageDataUrl) ||
+    !appendScreenshotToField(targetField, result.imageDataUrl)) {
+    showStatusToast(status.failed, 5200);
+    return;
+  }
+
+  showStatusToast(status.added, 2600);
+}
+
+function attachCaptureTabPickerGestures() {
+  document.querySelectorAll('.btn-capture-screenshot').forEach((button) => {
+    let longPressTimerId = null;
+    let pressStartX = 0;
+    let pressStartY = 0;
+
+    const cancelLongPress = () => {
+      if (longPressTimerId === null) return;
+      clearTimeout(longPressTimerId);
+      longPressTimerId = null;
+    };
+
+    button.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0) return;
+      cancelLongPress();
+      captureTabPressTriggeredPicker = false;
+      pressStartX = event.clientX;
+      pressStartY = event.clientY;
+      longPressTimerId = setTimeout(() => {
+        longPressTimerId = null;
+        captureTabPressTriggeredPicker = true;
+        void openCaptureTabPicker(button);
+      }, captureTabLongPressMs);
+    });
+
+    button.addEventListener('pointermove', (event) => {
+      if (longPressTimerId === null) return;
+      if (Math.abs(event.clientX - pressStartX) > captureTabLongPressMoveTolerancePx ||
+        Math.abs(event.clientY - pressStartY) > captureTabLongPressMoveTolerancePx) {
+        cancelLongPress();
+      }
+    });
+
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach((eventName) => {
+      button.addEventListener(eventName, cancelLongPress);
+    });
+
+    button.addEventListener('contextmenu', (event) => {
+      event.preventDefault();
+      void openCaptureTabPicker(button);
+    });
+
+    button.addEventListener('keydown', (event) => {
+      if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return;
+      event.preventDefault();
+      void openCaptureTabPicker(button);
+    });
+  });
 }
 
 function sleep(ms) {
@@ -2630,6 +3024,7 @@ document.getElementById('btn-clear').addEventListener('click', clearForm);
 document.querySelectorAll('.btn-capture-screenshot').forEach((button) => {
   button.addEventListener('click', requestCrsScreenshot);
 });
+attachCaptureTabPickerGestures();
 
 document.getElementById('crsNoteConflictUse').addEventListener('click', () => {
   if (pendingCrsTccNote !== null && isActiveTccRequest()) {
@@ -2667,13 +3062,20 @@ document.getElementById('crsNoteConflictDialog').addEventListener('keydown', (e)
 });
 
 window.addEventListener('message', (event) => {
-  if (event.origin !== crsOrigin || event.source !== window.parent) return;
+  if (event.origin !== parentOrigin || event.source !== window.parent) return;
 
   const data = event.data;
   if (!data || typeof data !== 'object' || Array.isArray(data)) return;
 
   if (data.type === crsScreenshotResultMessageType || data.type === crsScreenshotErrorMessageType) {
     handleCrsScreenshotMessage(data);
+    return;
+  }
+
+  if (data.type === captureTabListMessageType ||
+    data.type === captureTabResultMessageType ||
+    data.type === captureTabErrorMessageType) {
+    handleCaptureTabMessage(data);
     return;
   }
 

@@ -28,6 +28,16 @@ if (!window.location.href.toLowerCase().includes('crs')) {
     var TEMPLATE_SCREENSHOT_RESULT_MESSAGE_TYPE = 'template-helper:screenshot-result';
     var TEMPLATE_SCREENSHOT_ERROR_MESSAGE_TYPE = 'template-helper:screenshot-error';
     var CAPTURE_SCREENSHOT_MESSAGE_TYPE = 'template-helper:capture-screenshot';
+    var LIST_CAPTURE_TABS_MESSAGE_TYPE = 'template-helper:list-capture-tabs';
+    var CAPTURE_TAB_MESSAGE_TYPE = 'template-helper:capture-tab';
+    var CAPTURE_TAB_LIST_MESSAGE_TYPE = 'template-helper:capture-tab-list';
+    var CAPTURE_TAB_RESULT_MESSAGE_TYPE = 'template-helper:capture-tab-result';
+    var CAPTURE_TAB_ERROR_MESSAGE_TYPE = 'template-helper:capture-tab-error';
+    var SIDEBAR_VISIBILITY_MESSAGE_TYPE = 'template-helper:sidebar-visibility';
+    var MAX_CAPTURE_TAB_ENTRIES = 60;
+    var MAX_CAPTURE_TAB_TITLE_LENGTH = 120;
+    var MAX_CAPTURE_TAB_URL_LENGTH = 2048;
+    var MAX_MESSAGE_ID_LENGTH = 100;
     var SCREENSHOT_TARGET_FIELDS = [
         'klantvraag', 'vastloper', 'uitkomst', 'antwoord', 'bron', 'vervolgstap',
         'tccNotitie', 'tccScreenshots', 'tccNogControleren', 'tccAanvullen'
@@ -465,6 +475,90 @@ if (!window.location.href.toLowerCase().includes('crs')) {
         });
     }
 
+    function sanitizeCaptureTabList(rawTabs) {
+        if (!Array.isArray(rawTabs)) return [];
+
+        var tabs = [];
+        for (var index = 0; index < rawTabs.length && tabs.length < MAX_CAPTURE_TAB_ENTRIES; index += 1) {
+            var entry = rawTabs[index];
+            if (!entry || typeof entry !== 'object') continue;
+            if (!Number.isInteger(entry.id) || entry.id < 0) continue;
+            if (typeof entry.url !== 'string' || entry.url.length === 0) continue;
+
+            tabs.push({
+                id: entry.id,
+                title: typeof entry.title === 'string' ? entry.title.slice(0, MAX_CAPTURE_TAB_TITLE_LENGTH) : '',
+                url: entry.url.slice(0, MAX_CAPTURE_TAB_URL_LENGTH),
+                windowId: Number.isInteger(entry.windowId) ? entry.windowId : 0,
+                active: entry.active === true,
+                otherWindow: entry.otherWindow === true
+            });
+        }
+
+        return tabs;
+    }
+
+    function sendCaptureTabList(iframe, request) {
+        try {
+            chrome.runtime.sendMessage({ type: LIST_CAPTURE_TABS_MESSAGE_TYPE }, function(response) {
+                if (chrome.runtime.lastError || !response || response.ok !== true) {
+                    sendScreenshotResponse(iframe, {
+                        type: CAPTURE_TAB_LIST_MESSAGE_TYPE,
+                        requestId: request.requestId,
+                        errorCode: 'capture-failed'
+                    });
+                    return;
+                }
+
+                sendScreenshotResponse(iframe, {
+                    type: CAPTURE_TAB_LIST_MESSAGE_TYPE,
+                    requestId: request.requestId,
+                    tabs: sanitizeCaptureTabList(response.tabs)
+                });
+            });
+        } catch (listError) {
+            console.debug('Moderator Template Helper: Tab list could not be requested.', listError);
+            sendScreenshotResponse(iframe, {
+                type: CAPTURE_TAB_LIST_MESSAGE_TYPE,
+                requestId: request.requestId,
+                errorCode: 'capture-failed'
+            });
+        }
+    }
+
+    function requestTabCapture(iframe, request) {
+        try {
+            chrome.runtime.sendMessage({ type: CAPTURE_TAB_MESSAGE_TYPE, tabId: request.tabId }, function(response) {
+                if (chrome.runtime.lastError || !response || response.ok !== true ||
+                    typeof response.imageDataUrl !== 'string') {
+                    var errorCode = response && typeof response.errorCode === 'string' &&
+                        SCREENSHOT_CAPTURE_ERROR_CODES.includes(response.errorCode)
+                        ? response.errorCode
+                        : 'capture-failed';
+                    sendScreenshotResponse(iframe, {
+                        type: CAPTURE_TAB_ERROR_MESSAGE_TYPE,
+                        requestId: request.requestId,
+                        errorCode: errorCode
+                    });
+                    return;
+                }
+
+                sendScreenshotResponse(iframe, {
+                    type: CAPTURE_TAB_RESULT_MESSAGE_TYPE,
+                    requestId: request.requestId,
+                    imageDataUrl: response.imageDataUrl
+                });
+            });
+        } catch (captureError) {
+            console.debug('Moderator Template Helper: Tab capture could not be requested.', captureError);
+            sendScreenshotResponse(iframe, {
+                type: CAPTURE_TAB_ERROR_MESSAGE_TYPE,
+                requestId: request.requestId,
+                errorCode: 'capture-failed'
+            });
+        }
+    }
+
     window.addEventListener('message', function(event) {
         var iframe = getTemplateIframe();
         if (!iframe || event.source !== iframe.contentWindow) return;
@@ -485,9 +579,45 @@ if (!window.location.href.toLowerCase().includes('crs')) {
             data.type !== TEMPLATE_SCREENSHOT_REQUEST_MESSAGE_TYPE ||
             !SCREENSHOT_TARGET_FIELDS.includes(data.targetField) ||
             typeof data.requestId !== 'string' ||
-            data.requestId.length < 8 || data.requestId.length > 100) return;
+            data.requestId.length < 8 || data.requestId.length > MAX_MESSAGE_ID_LENGTH) return;
 
         captureCrsScreenshot(iframe, data);
+    });
+
+    window.addEventListener('message', function(event) {
+        var iframe = getTemplateIframe();
+        if (!iframe || event.source !== iframe.contentWindow) return;
+
+        var templateOrigin = getTemplateOrigin(iframe);
+        if (!templateOrigin || event.origin !== templateOrigin) return;
+
+        var data = event.data;
+        if (!data || typeof data !== 'object' || Array.isArray(data)) return;
+        if (typeof data.requestId !== 'string' ||
+            data.requestId.length < 8 || data.requestId.length > MAX_MESSAGE_ID_LENGTH) return;
+
+        if (hasExactMessageKeys(data, ['type', 'requestId']) &&
+            data.type === LIST_CAPTURE_TABS_MESSAGE_TYPE) {
+            sendCaptureTabList(iframe, data);
+            return;
+        }
+
+        if (hasExactMessageKeys(data, ['type', 'requestId', 'tabId']) &&
+            data.type === CAPTURE_TAB_MESSAGE_TYPE &&
+            Number.isInteger(data.tabId) && data.tabId >= 0) {
+            requestTabCapture(iframe, data);
+        }
+    });
+
+    // The background asks the hosting page to step out of the way while another
+    // tab is captured, so the sidebar never ends up in the screenshot.
+    chrome.runtime.onMessage.addListener(function(message) {
+        if (!message || message.type !== SIDEBAR_VISIBILITY_MESSAGE_TYPE) return;
+
+        var sidebarContainer = document.getElementById('moderator-template-sidebar-container');
+        if (!sidebarContainer) return;
+
+        sidebarContainer.style.visibility = message.visible === true ? '' : 'hidden';
     });
 
     function readCustomerNumber() {
@@ -524,6 +654,7 @@ if (!window.location.href.toLowerCase().includes('crs')) {
         urlParams.set('klantnummer', crsContext.customerNumber);
         urlParams.set('klantvraag', crsContext.customerNote);
         urlParams.set('draftId', getTabDraftId());
+        urlParams.set('parentOrigin', window.location.origin);
         return chrome.runtime.getURL('template.html') + '?' + urlParams.toString();
     }
 

@@ -15,14 +15,14 @@ const fs = require('fs');
 const vm = require('vm');
 
 const storedValues = {};
-let messageListener;
+const messageListeners = [];
 let tabRemovedListener;
 
 global.chrome = {
   runtime: {
     onMessage: {
       addListener(listener) {
-        messageListener = listener;
+        messageListeners.push(listener);
       },
     },
   },
@@ -56,27 +56,51 @@ vm.runInThisContext(fs.readFileSync(backgroundPath, 'utf8'), {
   filename: backgroundPath,
 });
 
+const MESSAGE_TIMEOUT_MS = 5000;
+const WATCHDOG_MS = 30000;
+
 function sendMessage(message, tabId) {
   return new Promise((resolve, reject) => {
-    const keepsChannelOpen = messageListener(
-      message,
-      {
-        tab: {
-          id: tabId,
-          active: true,
-          url: 'https://crs.gw.dfnld.nl/',
-          windowId: 1,
-        },
-      },
-      resolve,
+    // A listener that never answers must fail the test instead of letting Node
+    // exit successfully on an empty event loop.
+    const timeoutId = setTimeout(
+      () => reject(new Error(`No response for ${message.type} within ${MESSAGE_TIMEOUT_MS} ms.`)),
+      MESSAGE_TIMEOUT_MS,
     );
+    const finish = (response) => {
+      clearTimeout(timeoutId);
+      resolve(response);
+    };
+
+    let keepsChannelOpen = false;
+    for (const listener of messageListeners) {
+      const result = listener(
+        message,
+        {
+          tab: {
+            id: tabId,
+            active: true,
+            url: 'https://crs.gw.dfnld.nl/',
+            windowId: 1,
+          },
+        },
+        finish,
+      );
+      if (result === true) keepsChannelOpen = true;
+    }
     if (keepsChannelOpen !== true) {
+      clearTimeout(timeoutId);
       reject(new Error('The asynchronous response channel was not kept open.'));
     }
   });
 }
 
-(async () => {
+const watchdog = setTimeout(() => {
+  console.error(`Watchdog: the tab state test did not finish within ${WATCHDOG_MS} ms.`);
+  process.exit(1);
+}, WATCHDOG_MS);
+
+async function runAssertions() {
   const firstState = await sendMessage(
     { type: 'template-helper:get-tab-state' },
     41,
@@ -118,7 +142,16 @@ function sendMessage(message, tabId) {
     replacementState.tabState.draftId,
     firstState.tabState.draftId,
   );
-})();
+}
+
+runAssertions().then(
+  () => clearTimeout(watchdog),
+  (error) => {
+    clearTimeout(watchdog);
+    console.error(error);
+    process.exitCode = 1;
+  },
+);
 """
 
 

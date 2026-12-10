@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.2.0] - 2026-12-10
+
+- **Added:** Lang indrukken of rechtsklikken op een `📸`-knop opent een lijst met je open tabbladen; de gekozen tab wordt vastgelegd en in hetzelfde veld gezet. Een korte klik blijft een screenshot van CRS maken.
+- **Added:** De gekozen tab wordt voor de opname geactiveerd en daarna herstelt de extensie het tabblad met de sidebar plus de vensterfocus. De sidebar van het gekozen tabblad wordt tijdens de opname verborgen, zodat die niet in beeld komt.
+- **Fixed:** Het template stuurde berichten naar een hardgecodeerde `https://crs.gw.dfnld.nl`-origin. De origin komt nu van de gastpagina (via het inhoudsscript, met het document-referrer als terugval), zodat de sidebar ook buiten CRS berichten kan uitwisselen.
+- **Changed:** Het privacybeleid beschrijft dat een screenshot ook uit een zelfgekozen tab mag komen, dat daarvoor lokaal tabtitels en URL's worden gelezen om de keuzelijst te vullen, en dat het beeld alleen lokaal in de template/draft belandt.
+
 ## [5.1.1] - 2026-12-10
 
 - **Changed:** De extensie wordt niet meer bij de Chrome Web Store ingediend. De inleverchecklist (`CHROME_STORE_SUBMISSION.md`) en de handmatige uploadworkflow (`.github/workflows/deploy.yml`) zijn verwijderd; de git-geschiedenis bewaart beide.
