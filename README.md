@@ -11,6 +11,12 @@ Template Helper ondersteunt moderators met een vaste, snelle en consistente work
 ### Disclaimer
 Gebruik deze tool volledig op eigen risico. Voor zover wettelijk toegestaan aanvaardt de maker geen enkele aansprakelijkheid voor schade, gegevensverlies, fouten of andere gevolgen die voortvloeien uit het gebruik of het niet kunnen gebruiken van deze tool. Controleer inhoud altijd zelf voordat je deze verstuurt of verwerkt.
 
+### Nieuw in v5.2.0
+- Lang indrukken (of rechtsklikken) op een `📸`-knop opent een lijst met je open tabbladen. Kies een tab en de zichtbare pagina daarvan wordt vastgelegd en meteen in het veld gezet waar je de knop indrukte. Een korte klik maakt nog steeds een screenshot van CRS zelf.
+- Je ingevoerde tekst blijft staan tijdens zo'n capture: de sidebar wordt niet herladen, de screenshot wordt alleen toegevoegd.
+- Na de opname keer je automatisch terug naar het tabblad met de sidebar, inclusief de vensterfocus. De sidebar van het gekozen tabblad wordt tijdens de opname verborgen, zodat die nooit in beeld staat.
+- De zijbalk gebruikte een vast CRS-adres voor berichten aan de gastpagina; dat adres komt nu van de pagina zelf, zodat de sidebar ook buiten CRS kan werken.
+
 ### Nieuw in v5.1.1
 - De extensie wordt niet meer bij de Chrome Web Store ingediend. De inleverchecklist en de handmatige uploadworkflow zijn verwijderd, en de homepage van de extensie verwijst nu naar deze repository in plaats van naar de oude `chrome-store/compliance`-branch.
 
@@ -89,7 +95,7 @@ Gebruik deze tool volledig op eigen risico. Voor zover wettelijk toegestaan aanv
 - Leest automatisch `Klantnummer` en notitie uit CRS en prefilt relevante templatevelden.
 - TCC-verzoek hergebruikt dezelfde CRS-prefill voor klantnummer en notitie.
 - Tijdens een actief TCC-verzoek wordt de CRS-notitie live gesynchroniseerd; na een lokale template-aanpassing kies je expliciet of de nieuwe CRS-notitie de template-notitie mag overschrijven.
-- Met de compacte `📸`-knop bij elk rich-text veld maak je in de CRS-sidebar zonder toetsenbord een screenshot van het zichtbare CRS-venster; de sidebar wordt tijdelijk verborgen, de afbeelding wordt direct aan het gekozen veld toegevoegd en is via het kleine `×`-kruis rechtsboven met de muis te verwijderen.
+- Met de compacte `📸`-knop bij elk rich-text veld maak je in de CRS-sidebar zonder toetsenbord een screenshot van het zichtbare CRS-venster; de sidebar wordt tijdelijk verborgen, de afbeelding wordt direct aan het gekozen veld toegevoegd en is via het kleine `×`-kruis rechtsboven met de muis te verwijderen. Lang indrukken of rechtsklikken op diezelfde knop laat je in plaats daarvan een van je andere open tabbladen kiezen.
 - In extension mode is de template direct als ingeklapt in-app zijpaneel beschikbaar, zonder aparte startknop in CRS.
 - Docking-ondersteuning voor zijpaneel (links, rechts, boven, onder) met bewaarde positie.
 - Drag-to-dock: sleep de blauwe sidebar-header om live te docken naar links, rechts, boven of onder.
@@ -182,6 +188,12 @@ Template Helper provides moderators with a consistent and fast template workflow
 ### Disclaimer
 Use this tool entirely at your own risk. To the fullest extent permitted by law, the creator accepts no liability for damage, data loss, errors, or other consequences arising from use or inability to use this tool. Always review content before sending or processing it.
 
+### New in v5.2.0
+- Long-pressing (or right-clicking) a `📸` button opens a list of your open tabs. Pick one and its visible page is captured and inserted straight into the field where you pressed the button. A short click still captures CRS itself.
+- Text you already entered stays put during such a capture: the sidebar is not reloaded, the screenshot is only added.
+- After the shot you are returned to the tab hosting the sidebar, window focus included. The sidebar of the picked tab is hidden during the capture so it never ends up in the image.
+- The sidebar used a hardcoded CRS origin for its messages to the hosting page; that origin now comes from the page itself, so the sidebar can also work outside CRS.
+
 ### New in v5.1.1
 - The extension is no longer submitted to the Chrome Web Store. The submission checklist and the manual upload workflow are gone, and the extension homepage now points to this repository instead of the old `chrome-store/compliance` branch.
 
@@ -260,7 +272,7 @@ Use this tool entirely at your own risk. To the fullest extent permitted by law,
 - Automatically reads `Customer number` and note context from CRS and pre-fills relevant template fields.
 - TCC request reuses the same CRS prefill for customer number and note.
 - During an active TCC request, the CRS note stays synchronized live; after a local template edit, users explicitly choose whether a newer CRS note may overwrite the template note.
-- The compact `📸` button at every rich-text field captures the visible CRS window from the CRS sidebar without keyboard input; the sidebar is briefly hidden, the image is added directly to the selected field, and the small top-right `×` control removes it with the mouse.
+- The compact `📸` button at every rich-text field captures the visible CRS window from the CRS sidebar without keyboard input; the sidebar is briefly hidden, the image is added directly to the selected field, and the small top-right `×` control removes it with the mouse. Long-pressing or right-clicking that same button instead lets you pick one of your other open tabs.
 - In extension mode, the template is immediately available as a collapsed in-app sidebar without a separate CRS launch button.
 - Sidebar docking support (left, right, top, bottom) with persisted dock position.
 - Drag-to-dock: drag the blue sidebar header to dock live to left, right, top, or bottom.

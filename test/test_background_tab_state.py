@@ -15,14 +15,14 @@ const fs = require('fs');
 const vm = require('vm');
 
 const storedValues = {};
-let messageListener;
+const messageListeners = [];
 let tabRemovedListener;
 
 global.chrome = {
   runtime: {
     onMessage: {
       addListener(listener) {
-        messageListener = listener;
+        messageListeners.push(listener);
       },
     },
   },
@@ -58,18 +58,22 @@ vm.runInThisContext(fs.readFileSync(backgroundPath, 'utf8'), {
 
 function sendMessage(message, tabId) {
   return new Promise((resolve, reject) => {
-    const keepsChannelOpen = messageListener(
-      message,
-      {
-        tab: {
-          id: tabId,
-          active: true,
-          url: 'https://crs.gw.dfnld.nl/',
-          windowId: 1,
+    let keepsChannelOpen = false;
+    for (const listener of messageListeners) {
+      const result = listener(
+        message,
+        {
+          tab: {
+            id: tabId,
+            active: true,
+            url: 'https://crs.gw.dfnld.nl/',
+            windowId: 1,
+          },
         },
-      },
-      resolve,
-    );
+        resolve,
+      );
+      if (result === true) keepsChannelOpen = true;
+    }
     if (keepsChannelOpen !== true) {
       reject(new Error('The asynchronous response channel was not kept open.'));
     }
