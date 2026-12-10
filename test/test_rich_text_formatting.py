@@ -462,6 +462,12 @@ def test_pasted_content_keeps_formatting_and_images_and_only_drops_color(
             'background-color: #ffbf47; text-decoration: underline #005a9e">Cel</td></tr></table>'
           );
           const probeCell = probe.querySelector('td');
+          const listProbe = document.createElement('div');
+          listProbe.innerHTML = sanitizeDraftHTML(
+            '<ol start="3"><li>Een</li><li>Twee</li></ol><ol reversed><li>Drie</li></ol>'
+          );
+          const plainList = listProbe.querySelector('ol:not([reversed])');
+          const reversedList = listProbe.querySelector('ol[reversed]');
 
           return {{
             images: imageSources.length,
@@ -492,6 +498,9 @@ def test_pasted_content_keeps_formatting_and_images_and_only_drops_color(
             sanitizedColor: probeCell?.style.color || '',
             sanitizedBackground: probeCell?.style.backgroundColor || '',
             sanitizedHasColor: /color/i.test(probeCell?.getAttribute('style') || ''),
+            plainListStart: plainList?.getAttribute('start') || '',
+            plainListReversed: plainList?.hasAttribute('reversed') || false,
+            reversedListCount: listProbe.querySelectorAll('ol[reversed]').length,
             previewImages: document.getElementById('preview').querySelectorAll('img').length,
             exportedImages: (exported.match(/<img/g) || []).length,
             exportedBold: (exported.match(/<b>/g) || []).length,
@@ -528,6 +537,9 @@ def test_pasted_content_keeps_formatting_and_images_and_only_drops_color(
         'sanitizedColor': '',
         'sanitizedBackground': '',
         'sanitizedHasColor': False,
+        'plainListStart': '3',
+        'plainListReversed': False,
+        'reversedListCount': 1,
         'previewImages': 3,
         'exportedImages': 3,
         'exportedBold': 2,

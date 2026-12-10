@@ -1629,6 +1629,7 @@ function sanitizeDraftHTML(value) {
 
       const safeStyle = sanitizeColorFreeStyle(node.getAttribute('style'));
       const safeAttributes = (tagAttributeAllowlist[tagName] || [])
+        .filter((name) => node.hasAttribute(name))
         .map((name) => [name, sanitizeAttributeValue(name, node.getAttribute(name) || '')])
         .filter(([, attributeValue]) => attributeValue);
 
