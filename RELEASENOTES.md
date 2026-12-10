@@ -6,7 +6,7 @@ Deze release notes bevatten eerst de Nederlandse versie en daarna de Engelse ver
 ## Nederlandse versie
 
 ### Changelog v5.1.0
-- **Screenshots blijven staan:** Een geplakt bericht met een screenshot houdt zijn afbeelding nu in het invoerveld, in de preview en in de gekopieerde Teams-output. Voorheen overleefde alleen een PNG-data-URL het filter en verdwenen JPEG-, WebP-, GIF-, BMP- en AVIF-afbeeldingen en `https`-, `http`- en `blob`-bronnen.
+- **Screenshots blijven staan:** Een geplakt bericht met een screenshot houdt zijn afbeelding nu in het invoerveld, in de preview en in de gekopieerde Teams-output. Voorheen overleefde alleen een PNG-data-URL het filter en verdwenen JPEG-, WebP-, GIF-, BMP- en AVIF-afbeeldingen en `https`- en `http`-bronnen.
 - **Alleen kleur wordt gefilterd:** Vet, cursief, onderstreept, doorgehaald, koppen, lijsten, lettertype en -grootte, tabelranden, celpadding, kolombreedtes en uitlijning worden niet meer weggefilterd.
 - **Wat weg blijft:** tekst-, achtergrond- en randkleuren (ook in CSS-shorthands), scripts, iframes, formulieren en `on*`-attributen.
 - **Links ongewijzigd:** een geplakte veilige `http`- of `https`-link blijft volledige URL-tekst, zoals sinds v5.0.10.
@@ -37,7 +37,7 @@ Heb je een probleem ontdekt? Het makkelijkste is om hier op GitHub even een issu
 ## English version
 
 ### Changelog v5.1.0
-- **Screenshots stay put:** A pasted message that contains a screenshot now keeps its image in the input field, in the preview, and in the copied Teams output. Previously only a PNG data URL survived the filter; JPEG, WebP, GIF, BMP, and AVIF images and `https`, `http`, and `blob` sources disappeared.
+- **Screenshots stay put:** A pasted message that contains a screenshot now keeps its image in the input field, in the preview, and in the copied Teams output. Previously only a PNG data URL survived the filter; JPEG, WebP, GIF, BMP, and AVIF images and `https` and `http` sources disappeared.
 - **Color is the only thing filtered:** Bold, italic, underline, strikethrough, headings, lists, font family and size, table borders, cell padding, column widths, and alignment are no longer stripped.
 - **Still removed:** text, background, and border colors (including in CSS shorthands), scripts, iframes, forms, and `on*` attributes.
 - **Links unchanged:** a pasted safe `http` or `https` link still becomes full URL text, as since v5.0.10.

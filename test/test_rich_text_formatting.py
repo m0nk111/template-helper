@@ -438,6 +438,7 @@ def test_pasted_content_keeps_formatting_and_images_and_only_drops_color(
             '<img src="{SCREENSHOT_DATA_URL}" alt="png" onerror="window.__pasteXss = true">' +
             '<img src="{jpeg_data_url}" alt="jpg">' +
             '<img src="https://example.test/shot.png" width="400" height="220">' +
+            '<img src="blob:https://crs.gw.dfnld.nl/abc123" alt="blob">' +
             '<img src="data:text/html,<script>alert(1)</script>">' +
             '<a href="https://example.test/review">External review</a>' +
             '<a href="javascript:alert(1)">Unsafe</a>' +
@@ -474,6 +475,7 @@ def test_pasted_content_keeps_formatting_and_images_and_only_drops_color(
             hasPngImage: imageSources.some((source) => source.startsWith('data:image/png;base64,')),
             hasJpegImage: imageSources.some((source) => source.startsWith('data:image/jpeg;base64,')),
             hasRemoteImage: imageSources.includes('https://example.test/shot.png'),
+            hasBlobImage: imageSources.some((source) => source.startsWith('blob:')),
             hasMarkupImage: imageSources.some((source) => source.startsWith('data:text/html')),
             imageWidth: field.querySelector('img[src="https://example.test/shot.png"]')?.getAttribute('width') || '',
             boldTags: field.querySelectorAll('b').length,
@@ -515,6 +517,7 @@ def test_pasted_content_keeps_formatting_and_images_and_only_drops_color(
         'hasPngImage': True,
         'hasJpegImage': True,
         'hasRemoteImage': True,
+        'hasBlobImage': False,
         'hasMarkupImage': False,
         'imageWidth': '400',
         'boldTags': 1,

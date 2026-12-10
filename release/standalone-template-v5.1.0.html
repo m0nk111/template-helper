@@ -1446,7 +1446,9 @@ const boxShorthandGroups = [
   }
 ];
 const inlineImageDataUrlPattern = /^data:image\/(?:png|jpe?g|gif|webp|bmp|avif);base64,[a-z0-9+/=]+$/i;
-const remoteImageUrlPattern = /^(?:https?:|blob:)/i;
+// http(s) only: a blob: URL is bound to its creating document, so keeping one
+// would store a dead reference that renders as a broken image after a reload.
+const remoteImageUrlPattern = /^https?:/i;
 
 function isSafeImageSource(value) {
   if (typeof value !== 'string' || !value || value.length > screenshotDataUrlMaxLength) return false;
