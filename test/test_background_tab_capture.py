@@ -105,24 +105,46 @@ vm.runInThisContext(fs.readFileSync(process.argv[1], 'utf8'), {
   filename: process.argv[1],
 });
 
+const MESSAGE_TIMEOUT_MS = 5000;
+const WATCHDOG_MS = 30000;
+
 function sendMessage(message, senderTabId) {
   return new Promise((resolve, reject) => {
+    // A handler that keeps the channel open but never answers would otherwise
+    // resolve nothing, letting Node exit successfully on an empty event loop.
+    const timeoutId = setTimeout(
+      () => reject(new Error(`No response for ${message.type} within ${MESSAGE_TIMEOUT_MS} ms.`)),
+      MESSAGE_TIMEOUT_MS,
+    );
+    const finish = (response) => {
+      clearTimeout(timeoutId);
+      resolve(response);
+    };
+
     let keepsChannelOpen = false;
     for (const listener of messageListeners) {
       const result = listener(
         message,
         { tab: { id: senderTabId, windowId: 1, url: 'https://crs.gw.dfnld.nl/ticket' } },
-        resolve,
+        finish,
       );
       if (result === true) keepsChannelOpen = true;
     }
     if (keepsChannelOpen !== true) {
+      clearTimeout(timeoutId);
       reject(new Error('The asynchronous response channel was not kept open.'));
     }
   });
 }
 
-(async () => {
+// Keeps the process alive until the assertions finish and fails loudly if they
+// never do; without this a hung handler looks like a passing test.
+const watchdog = setTimeout(() => {
+  console.error(`Watchdog: the capture test did not finish within ${WATCHDOG_MS} ms.`);
+  process.exit(1);
+}, WATCHDOG_MS);
+
+async function runAssertions() {
   const list = await sendMessage({ type: 'template-helper:list-capture-tabs' }, 7);
   assert.strictEqual(list.ok, true);
   assert.deepStrictEqual(list.tabs.map((tab) => tab.id), [8, 9]);
@@ -201,7 +223,16 @@ function sendMessage(message, senderTabId) {
   );
   assert.deepStrictEqual(overlapping, { ok: false, errorCode: 'capture-in-progress' });
   assert.strictEqual((await firstCapture).ok, true);
-})();
+}
+
+runAssertions().then(
+  () => clearTimeout(watchdog),
+  (error) => {
+    clearTimeout(watchdog);
+    console.error(error);
+    process.exitCode = 1;
+  },
+);
 """
 
 
