@@ -273,7 +273,6 @@ const captureTabListTimeoutMs = 6000;
 const captureTabRequestTimeoutMs = 20000;
 const captureTabLongPressMs = 450;
 const captureTabLongPressMoveTolerancePx = 12;
-const captureTabLongPressClickWindowMs = 1200;
 const translationCache = new Map();
 let translateQueue = Promise.resolve();
 let lastTranslateRequestAt = 0;
@@ -901,7 +900,7 @@ let pendingScreenshotRequest = null;
 let pendingCaptureTabListRequest = null;
 let pendingCaptureTabRequest = null;
 let captureTabPicker = null;
-let captureTabLongPressSuppressClickUntil = 0;
+let captureTabPressTriggeredPicker = false;
 
 const i18n = {
   nl: {
@@ -1684,8 +1683,12 @@ function appendScreenshotToField(targetField, dataUrl) {
 
 function requestCrsScreenshot(event) {
   const targetField = event.currentTarget.dataset.screenshotTarget;
-  // The click that follows a long press belongs to the tab picker.
-  if (Date.now() < captureTabLongPressSuppressClickUntil) return;
+  // The release click of a press that opened the tab picker belongs to that
+  // gesture, no matter how long the button was held.
+  if (captureTabPressTriggeredPicker) {
+    captureTabPressTriggeredPicker = false;
+    return;
+  }
   if (!screenshotTargetFields.includes(targetField) || pendingScreenshotRequest) return;
 
   const status = getLangPack().screenshotStatus;
@@ -1858,12 +1861,14 @@ function handleCaptureTabPickerOutsideClick(event) {
   if (target instanceof Element && target.closest('.btn-capture-screenshot')) return;
   if (captureTabPicker.contains(target)) return;
 
+  captureTabPressTriggeredPicker = false;
   closeCaptureTabPicker();
 }
 
 function handleCaptureTabPickerKeydown(event) {
   if (!captureTabPicker || event.key !== 'Escape') return;
   event.preventDefault();
+  captureTabPressTriggeredPicker = false;
   closeCaptureTabPicker();
 }
 
@@ -2033,11 +2038,12 @@ function attachCaptureTabPickerGestures() {
     button.addEventListener('pointerdown', (event) => {
       if (event.button !== 0) return;
       cancelLongPress();
+      captureTabPressTriggeredPicker = false;
       pressStartX = event.clientX;
       pressStartY = event.clientY;
       longPressTimerId = setTimeout(() => {
         longPressTimerId = null;
-        captureTabLongPressSuppressClickUntil = Date.now() + captureTabLongPressClickWindowMs;
+        captureTabPressTriggeredPicker = true;
         void openCaptureTabPicker(button);
       }, captureTabLongPressMs);
     });
