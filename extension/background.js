@@ -14,6 +14,7 @@ const CAPTURE_TAB_LIST_LIMIT = 60;
 const CAPTURE_TAB_SETTLE_MS = 400;
 const CAPTURE_TAB_MAX_ATTEMPTS = 3;
 const CAPTURE_TAB_ATTEMPT_DELAY_MS = 150;
+const CAPTURE_TAB_ACTIVATION_SETTLE_MS = 60;
 const TAB_STATE_STORAGE_PREFIX = 'template-helper:tab-state:';
 
 let captureTabInFlight = false;
@@ -152,6 +153,35 @@ async function activateCaptureTab(tabId, windowId) {
   return false;
 }
 
+// Grabs one frame and only accepts it when the selected tab stayed active for
+// the whole shot. Sampling before and after is not enough: switching away and
+// back between the two samples would otherwise let an unrelated page through.
+async function captureVerifiedFrame(targetTabId, windowId) {
+  const competingActivations = [];
+  const trackActivation = (activeInfo) => {
+    if (activeInfo.windowId === windowId && activeInfo.tabId !== targetTabId) {
+      competingActivations.push(activeInfo.tabId);
+    }
+  };
+
+  chrome.tabs.onActivated.addListener(trackActivation);
+  try {
+    if (await getActiveTabId(windowId) !== targetTabId) return null;
+
+    const candidate = await captureVisibleTab(windowId);
+    if (typeof candidate !== 'string') return null;
+
+    // Let a queued activation event reach the listener before judging the shot.
+    await sleep(CAPTURE_TAB_ACTIVATION_SETTLE_MS);
+    if (competingActivations.length > 0) return null;
+    if (await getActiveTabId(windowId) !== targetTabId) return null;
+
+    return candidate;
+  } finally {
+    chrome.tabs.onActivated.removeListener(trackActivation);
+  }
+}
+
 async function captureTabForTemplate(targetTabId, requesterWindowId) {
   const targetTab = await chrome.tabs.get(targetTabId).catch(() => null);
   if (!isCapturableTab(targetTab)) return { ok: false, errorCode: 'invalid-capture-context' };
@@ -170,14 +200,7 @@ async function captureTabForTemplate(targetTabId, requesterWindowId) {
 
       for (let attempt = 0; attempt < CAPTURE_TAB_MAX_ATTEMPTS && !imageDataUrl; attempt += 1) {
         if (attempt > 0) await sleep(CAPTURE_TAB_ATTEMPT_DELAY_MS);
-        if (await getActiveTabId(targetTab.windowId) !== targetTab.id) continue;
-
-        const candidate = await captureVisibleTab(targetTab.windowId);
-        // The user can leave the tab while the frame is grabbed; that image
-        // belongs to another page and must never end up in the draft.
-        if (candidate && await getActiveTabId(targetTab.windowId) === targetTab.id) {
-          imageDataUrl = candidate;
-        }
+        imageDataUrl = await captureVerifiedFrame(targetTab.id, targetTab.windowId);
       }
     }
   } finally {

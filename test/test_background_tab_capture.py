@@ -19,7 +19,9 @@ const messageListeners = [];
 let capturedWindowId = null;
 let captureCalls = 0;
 let switchAwayDuringCapture = false;
+let switchAwayAndBackDuringCapture = false;
 const failActivationFor = new Set();
+const activationListeners = [];
 
 const tabs = [
   { id: 7, index: 0, windowId: 1, active: true, title: 'CRS', url: 'https://crs.gw.dfnld.nl/ticket' },
@@ -87,7 +89,28 @@ global.chrome = {
           if (entry.windowId === windowId) entry.active = entry.id !== 8;
         });
       }
+      if (switchAwayAndBackDuringCapture) {
+        // Switch away and back inside the same shot: the start and end state are
+        // identical, so only the activation events reveal the detour.
+        tabs.forEach((entry) => {
+          if (entry.windowId === windowId) entry.active = entry.id === 7;
+        });
+        activationListeners.slice().forEach((listener) => listener({ tabId: 7, windowId }));
+        tabs.forEach((entry) => {
+          if (entry.windowId === windowId) entry.active = entry.id === 8;
+        });
+        activationListeners.slice().forEach((listener) => listener({ tabId: 8, windowId }));
+      }
       callback('data:image/png;base64,AAAA');
+    },
+    onActivated: {
+      addListener(listener) {
+        activationListeners.push(listener);
+      },
+      removeListener(listener) {
+        const index = activationListeners.indexOf(listener);
+        if (index >= 0) activationListeners.splice(index, 1);
+      },
     },
     onRemoved: {
       addListener() {},
@@ -203,6 +226,20 @@ async function runAssertions() {
   );
   switchAwayDuringCapture = false;
   assert.deepStrictEqual(interrupted, { ok: false, errorCode: 'capture-failed' });
+
+  // Switching away and back again must not pass the before/after sampling.
+  switchAwayAndBackDuringCapture = true;
+  const detour = await sendMessage(
+    { type: 'template-helper:capture-tab', tabId: 8 },
+    7,
+  );
+  switchAwayAndBackDuringCapture = false;
+  assert.deepStrictEqual(detour, { ok: false, errorCode: 'capture-failed' });
+  assert.strictEqual(
+    activationListeners.length,
+    0,
+    'the activation listener must not leak between captures',
+  );
 
   // A rejected activation aborts before any pixel is grabbed.
   failActivationFor.add(8);
