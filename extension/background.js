@@ -16,6 +16,8 @@ const CAPTURE_TAB_MAX_ATTEMPTS = 3;
 const CAPTURE_TAB_ATTEMPT_DELAY_MS = 150;
 const TAB_STATE_STORAGE_PREFIX = 'template-helper:tab-state:';
 
+let captureTabInFlight = false;
+
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -136,6 +138,20 @@ async function getActiveTabId(windowId) {
 // Captures the visible area of another tab. captureVisibleTab only reads the
 // active tab of a window, so the tab is activated for the shot and the previous
 // tab (plus the caller's window focus) is restored afterwards.
+async function activateCaptureTab(tabId, windowId) {
+  for (let attempt = 0; attempt < CAPTURE_TAB_MAX_ATTEMPTS; attempt += 1) {
+    if (attempt > 0) await sleep(CAPTURE_TAB_ATTEMPT_DELAY_MS);
+    try {
+      await chrome.tabs.update(tabId, { active: true });
+    } catch {
+      return false;
+    }
+    if (await getActiveTabId(windowId) === tabId) return true;
+  }
+
+  return false;
+}
+
 async function captureTabForTemplate(targetTabId, requesterWindowId) {
   const targetTab = await chrome.tabs.get(targetTabId).catch(() => null);
   if (!isCapturableTab(targetTab)) return { ok: false, errorCode: 'invalid-capture-context' };
@@ -146,12 +162,23 @@ async function captureTabForTemplate(targetTabId, requesterWindowId) {
   try {
     await chrome.windows.update(targetTab.windowId, { focused: true }).catch(() => {});
     await setTargetSidebarVisibility(targetTab.id, false);
-    await chrome.tabs.update(targetTab.id, { active: true }).catch(() => {});
-    await sleep(CAPTURE_TAB_SETTLE_MS);
 
-    for (let attempt = 0; attempt < CAPTURE_TAB_MAX_ATTEMPTS && !imageDataUrl; attempt += 1) {
-      if (attempt > 0) await sleep(CAPTURE_TAB_ATTEMPT_DELAY_MS);
-      imageDataUrl = await captureVisibleTab(targetTab.windowId);
+    // Without a confirmed activation the shot grabs whatever tab happens to be
+    // active, so a failed activation aborts instead of capturing the wrong page.
+    if (await activateCaptureTab(targetTab.id, targetTab.windowId)) {
+      await sleep(CAPTURE_TAB_SETTLE_MS);
+
+      for (let attempt = 0; attempt < CAPTURE_TAB_MAX_ATTEMPTS && !imageDataUrl; attempt += 1) {
+        if (attempt > 0) await sleep(CAPTURE_TAB_ATTEMPT_DELAY_MS);
+        if (await getActiveTabId(targetTab.windowId) !== targetTab.id) continue;
+
+        const candidate = await captureVisibleTab(targetTab.windowId);
+        // The user can leave the tab while the frame is grabbed; that image
+        // belongs to another page and must never end up in the draft.
+        if (candidate && await getActiveTabId(targetTab.windowId) === targetTab.id) {
+          imageDataUrl = candidate;
+        }
+      }
     }
   } finally {
     await setTargetSidebarVisibility(targetTab.id, true);
@@ -230,13 +257,30 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return;
   }
 
+  // One capture at a time: two overlapping activations would each grab whatever
+  // tab ends up active.
+  if (isTabCaptureRequest) {
+    if (captureTabInFlight) {
+      sendResponse({ ok: false, errorCode: 'capture-in-progress' });
+      return;
+    }
+    captureTabInFlight = true;
+  }
+
   const operation = isListRequest
     ? listCaptureTabs(senderTabId, senderWindowId).then((tabs) => ({ ok: true, tabs }))
     : captureTabForTemplate(message.tabId, senderWindowId);
 
+  // Release the in-flight lock before the response is delivered, otherwise a
+  // directly following capture request still sees the previous one.
+  const respond = (response) => {
+    if (isTabCaptureRequest) captureTabInFlight = false;
+    sendResponse(response);
+  };
+
   operation
-    .then(sendResponse)
-    .catch(() => sendResponse({ ok: false, errorCode: 'capture-failed' }));
+    .then(respond)
+    .catch(() => respond({ ok: false, errorCode: 'capture-failed' }));
   return true;
 });
 

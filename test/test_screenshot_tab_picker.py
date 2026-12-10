@@ -264,8 +264,10 @@ def test_long_press_opens_tab_picker_and_swallows_the_following_click(
           const pickerOpen = document.querySelector('.capture-tab-picker') !== null;
           const suppressWindowActive = Date.now() < captureTabLongPressSuppressClickUntil;
 
-          // The click that follows a long press is swallowed by the guard.
+          // Releasing the long press fires a click on the button itself; it must
+          // neither close the picker nor start a CRS capture.
           button.click();
+          const pickerStillOpenAfterRelease = document.querySelector('.capture-tab-picker') !== null;
           const toastsAfterSuppressedClick = toasts.length;
 
           // Once the window lapses, a normal click works again.
@@ -281,6 +283,7 @@ def test_long_press_opens_tab_picker_and_swallows_the_following_click(
             toastsAfterShortClick,
             pickerOpen,
             suppressWindowActive,
+            pickerStillOpenAfterRelease,
             toastsAfterSuppressedClick,
             toastsAfterLaterClick,
             postedCaptureRequests: postedTypes.filter((type) => type === 'template-helper:screenshot-request').length
@@ -292,6 +295,7 @@ def test_long_press_opens_tab_picker_and_swallows_the_following_click(
     assert payload['toastsAfterShortClick'] == 1
     assert payload['pickerOpen'] is True
     assert payload['suppressWindowActive'] is True
+    assert payload['pickerStillOpenAfterRelease'] is True
     assert payload['toastsAfterSuppressedClick'] == 1
     assert payload['toastsAfterLaterClick'] == 2
     assert payload['postedCaptureRequests'] == 0

@@ -18,6 +18,8 @@ const events = [];
 const messageListeners = [];
 let capturedWindowId = null;
 let captureCalls = 0;
+let switchAwayDuringCapture = false;
+const failActivationFor = new Set();
 
 const tabs = [
   { id: 7, index: 0, windowId: 1, active: true, title: 'CRS', url: 'https://crs.gw.dfnld.nl/ticket' },
@@ -60,6 +62,7 @@ global.chrome = {
     },
     async update(tabId, updateProperties) {
       events.push(['update', tabId, updateProperties]);
+      if (failActivationFor.has(tabId)) throw new Error('Activation rejected.');
       const tab = tabs.find((entry) => entry.id === tabId);
       if (!tab) throw new Error('No tab with id ' + tabId);
       if (updateProperties.active === true) {
@@ -78,6 +81,12 @@ global.chrome = {
       captureCalls += 1;
       capturedWindowId = windowId;
       events.push(['captureVisibleTab', windowId]);
+      if (switchAwayDuringCapture) {
+        // Simulate the user switching tabs while the frame is being grabbed.
+        tabs.forEach((entry) => {
+          if (entry.windowId === windowId) entry.active = entry.id !== 8;
+        });
+      }
       callback('data:image/png;base64,AAAA');
     },
     onRemoved: {
@@ -163,6 +172,35 @@ function sendMessage(message, senderTabId) {
     7,
   );
   assert.deepStrictEqual(unknownTab, { ok: false, errorCode: 'invalid-capture-context' });
+
+  // A tab switch during the capture must never send the wrong page to the draft.
+  switchAwayDuringCapture = true;
+  const interrupted = await sendMessage(
+    { type: 'template-helper:capture-tab', tabId: 8 },
+    7,
+  );
+  switchAwayDuringCapture = false;
+  assert.deepStrictEqual(interrupted, { ok: false, errorCode: 'capture-failed' });
+
+  // A rejected activation aborts before any pixel is grabbed.
+  failActivationFor.add(8);
+  captureCalls = 0;
+  const blocked = await sendMessage(
+    { type: 'template-helper:capture-tab', tabId: 8 },
+    7,
+  );
+  failActivationFor.delete(8);
+  assert.deepStrictEqual(blocked, { ok: false, errorCode: 'capture-failed' });
+  assert.strictEqual(captureCalls, 0, 'a failed activation must not capture anything');
+
+  // Overlapping requests are serialized: only one activation/capture pair runs.
+  const firstCapture = sendMessage({ type: 'template-helper:capture-tab', tabId: 8 }, 7);
+  const overlapping = await sendMessage(
+    { type: 'template-helper:capture-tab', tabId: 8 },
+    7,
+  );
+  assert.deepStrictEqual(overlapping, { ok: false, errorCode: 'capture-in-progress' });
+  assert.strictEqual((await firstCapture).ok, true);
 })();
 """
 

@@ -2818,7 +2818,14 @@ function closeCaptureTabPicker() {
 }
 
 function handleCaptureTabPickerOutsideClick(event) {
-  if (!captureTabPicker || captureTabPicker.contains(event.target)) return;
+  if (!captureTabPicker) return;
+
+  const target = event.target;
+  // Releasing a long press fires a click on the screenshot button itself; that
+  // gesture opened the picker and must not close it again.
+  if (target instanceof Element && target.closest('.btn-capture-screenshot')) return;
+  if (captureTabPicker.contains(target)) return;
+
   closeCaptureTabPicker();
 }
 
