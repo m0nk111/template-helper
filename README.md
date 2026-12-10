@@ -11,6 +11,9 @@ Template Helper ondersteunt moderators met een vaste, snelle en consistente work
 ### Disclaimer
 Gebruik deze tool volledig op eigen risico. Voor zover wettelijk toegestaan aanvaardt de maker geen enkele aansprakelijkheid voor schade, gegevensverlies, fouten of andere gevolgen die voortvloeien uit het gebruik of het niet kunnen gebruiken van deze tool. Controleer inhoud altijd zelf voordat je deze verstuurt of verwerkt.
 
+### Nieuw in v5.1.1
+- De extensie wordt niet meer bij de Chrome Web Store ingediend. De inleverchecklist en de handmatige uploadworkflow zijn verwijderd, en de homepage van de extensie verwijst nu naar deze repository in plaats van naar de oude `chrome-store/compliance`-branch.
+
 ### Nieuw in v5.1.0
 - Plakken filtert alleen nog kleur. Vet, cursief, onderstreept, doorgehaald, lettertype en -grootte, koppen, lijsten, tabelranden, celpadding en uitlijning blijven nu staan.
 - Screenshots uit een geplakt bericht blijven behouden: PNG-, JPEG-, WebP-, GIF-, BMP- en AVIF-afbeeldingen als data-URL én `https`- en `http`-bronnen. Eerder overleefde alleen een PNG-data-URL en verdwenen de andere beelden.
@@ -178,6 +181,9 @@ Template Helper provides moderators with a consistent and fast template workflow
 
 ### Disclaimer
 Use this tool entirely at your own risk. To the fullest extent permitted by law, the creator accepts no liability for damage, data loss, errors, or other consequences arising from use or inability to use this tool. Always review content before sending or processing it.
+
+### New in v5.1.1
+- The extension is no longer submitted to the Chrome Web Store. The submission checklist and the manual upload workflow are gone, and the extension homepage now points to this repository instead of the old `chrome-store/compliance` branch.
 
 ### New in v5.1.0
 - Pasting now filters color only. Bold, italic, underline, strikethrough, font family and size, headings, lists, table borders, cell padding, and alignment are all preserved.

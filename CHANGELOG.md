@@ -1,5 +1,11 @@
 # Changelog
 
+## [5.1.1] - 2026-12-10
+
+- **Changed:** De extensie wordt niet meer bij de Chrome Web Store ingediend. De inleverchecklist (`CHROME_STORE_SUBMISSION.md`) en de handmatige uploadworkflow (`.github/workflows/deploy.yml`) zijn verwijderd; de git-geschiedenis bewaart beide.
+- **Fixed:** `homepage_url` wees naar de verouderde branch `chrome-store/compliance`; die branch is opgeruimd en de homepage verwijst nu naar de repository zelf.
+- **Changed:** De technische manifestversie en de zichtbare releaseversie zijn beide `5.1.1`.
+
 ## [5.1.0] - 2026-12-10
 
 - **Fixed:** Geplakte screenshots verdwijnen niet meer zodra de opmaak wordt gefilterd. Het filter accepteert nu PNG-, JPEG-, WebP-, GIF-, BMP- en AVIF-afbeeldingen als data-URL én `https`- en `http`-bronnen; alleen PNG-data-URL's overleefden voorheen.
